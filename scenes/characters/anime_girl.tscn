@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/anime_girl_fal.glb" id="1_model"]
+[ext_resource type="Script" path="res://assets/models/anime_girl_animator.gd" id="2_anim"]
+
+; Origin = feet (Y = 0), height 1.65 m. The glTF model faces +Z, so the Model
+; node is turned 180 degrees to face -Z, which is what player.gd's look_at expects.
+[node name="AnimeGirl" type="Node3D"]
+script = ExtResource("2_anim")
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
