@@ -1,0 +1,12 @@
+.godot/
+*.import.tmp
+*.tmp
+.import/
+export.cfg
+export_presets.cfg
+.mono/
+data_*/
+mono_crash.*.json
+*.translation
+.DS_Store
+Thumbs.db

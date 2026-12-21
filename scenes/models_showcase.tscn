@@ -1,0 +1,214 @@
+[gd_scene load_steps=15 format=3 uid="uid://bb1s5bdclk2so"]
+
+[ext_resource type="PackedScene" uid="uid://yw8nblfgxgru" path="res://scenes/models/bean_character.tscn" id="1_bean"]
+[ext_resource type="PackedScene" uid="uid://cm0cmo8iqdesy" path="res://scenes/models/tree_stylized.tscn" id="2_tree"]
+[ext_resource type="PackedScene" uid="uid://bo1jb31840gme" path="res://scenes/models/rock_cluster.tscn" id="3_rocks"]
+[ext_resource type="PackedScene" uid="uid://c2ep1wtojkei0" path="res://scenes/models/wooden_crate.tscn" id="4_crate"]
+[ext_resource type="PackedScene" uid="uid://dt4dvnh2cwh4o" path="res://scenes/models/camp_lantern.tscn" id="5_lantern"]
+[ext_resource type="PackedScene" uid="uid://b006j0ceifrv7" path="res://scenes/models/wooden_bench.tscn" id="6_bench"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.34, 0.56, 0.9, 1)
+sky_horizon_color = Color(0.98, 0.78, 0.6, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.22, 0.18, 0.14, 1)
+ground_horizon_color = Color(0.64, 0.54, 0.4, 1)
+ground_curve = 0.08
+sun_angle_max = 22
+
+[sub_resource type="Sky" id="Sky_world"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_world"]
+background_mode = 2
+sky = SubResource("Sky_world")
+ambient_light_source = 3
+ambient_light_energy = 0.68
+tonemap_mode = 3
+tonemap_exposure = 1.02
+glow_enabled = true
+glow_intensity = 0.5
+glow_strength = 0.8
+glow_bloom = 0.08
+glow_blend_mode = 1
+glow_hdr_threshold = 1.05
+
+[sub_resource type="Gradient" id="Gradient_grass"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.38, 0.52, 0.26, 1, 0.52, 0.66, 0.36, 1, 0.44, 0.58, 0.3, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_grass"]
+noise_type = 0
+seed = 4
+frequency = 0.08
+fractal_type = 1
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_grass"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_grass")
+color_ramp = SubResource("Gradient_grass")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.98, 1, 0.96, 1)
+albedo_texture = SubResource("NoiseTexture2D_grass")
+roughness = 0.98
+uv1_scale = Vector3(1.3, 1.3, 1.3)
+uv1_triplanar = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(13, 0.36, 8.2)
+
+[node name="ModelsShowcase" type="Node3D"]
+editor_description = "Lineup of the modular bean and prop scenes on a test floor."
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_world")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.95, 0.6, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.25
+shadow_enabled = true
+directional_shadow_max_distance = 40
+shadow_bias = 0.04
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.4, -2.2, 0)
+light_color = Color(0.7, 0.8, 0.96, 1)
+light_energy = 0.4
+
+[node name="Rim" type="DirectionalLight3D" parent="."]
+rotation = Vector3(0.2, 2.5, 0)
+light_color = Color(1, 0.8, 0.58, 1)
+light_energy = 0.26
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0.45, -0.18, 0.05)
+mesh = SubResource("BoxMesh_floor")
+surface_material_override/0 = SubResource("StandardMaterial3D_grass")
+
+[node name="Bean" parent="." instance=ExtResource("1_bean")]
+position = Vector3(-4.7, 0.8, 0.55)
+rotation = Vector3(0, 2.65, 0)
+preview_walk = true
+
+[node name="Tree" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-2.5, 0, -0.65)
+rotation = Vector3(0, 0.4, 0)
+
+[node name="Rocks" parent="." instance=ExtResource("3_rocks")]
+position = Vector3(0.05, 0, 0.55)
+rotation = Vector3(0, -0.3, 0)
+
+[node name="Crate" parent="." instance=ExtResource("4_crate")]
+position = Vector3(2.05, 0, 0.1)
+rotation = Vector3(0, 0.65, 0)
+
+[node name="Lantern" parent="." instance=ExtResource("5_lantern")]
+position = Vector3(3.55, 0, -0.25)
+rotation = Vector3(0, -0.85, 0)
+
+[node name="Bench" parent="." instance=ExtResource("6_bench")]
+position = Vector3(5.15, 0, 0.35)
+rotation = Vector3(0, 3.1416, 0)
+
+[node name="LabelBean" type="Label3D" parent="."]
+position = Vector3(-4.7, 2.15, 0.55)
+billboard = 1
+shaded = false
+no_depth_test = true
+double_sided = true
+modulate = Color(0.99, 0.96, 0.9, 1)
+outline_modulate = Color(0.16, 0.1, 0.07, 1)
+text = "Bean"
+font_size = 56
+outline_size = 12
+pixel_size = 0.005
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LabelTree" type="Label3D" parent="."]
+position = Vector3(-2.5, 3.75, -0.65)
+billboard = 1
+shaded = false
+no_depth_test = true
+double_sided = true
+modulate = Color(0.99, 0.96, 0.9, 1)
+outline_modulate = Color(0.16, 0.1, 0.07, 1)
+text = "Tree"
+font_size = 56
+outline_size = 12
+pixel_size = 0.005
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LabelRocks" type="Label3D" parent="."]
+position = Vector3(0.05, 1.2, 0.55)
+billboard = 1
+shaded = false
+no_depth_test = true
+double_sided = true
+modulate = Color(0.99, 0.96, 0.9, 1)
+outline_modulate = Color(0.16, 0.1, 0.07, 1)
+text = "Rocks"
+font_size = 56
+outline_size = 12
+pixel_size = 0.005
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LabelCrate" type="Label3D" parent="."]
+position = Vector3(2.05, 1.45, 0.1)
+billboard = 1
+shaded = false
+no_depth_test = true
+double_sided = true
+modulate = Color(0.99, 0.96, 0.9, 1)
+outline_modulate = Color(0.16, 0.1, 0.07, 1)
+text = "Crate"
+font_size = 56
+outline_size = 12
+pixel_size = 0.005
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LabelLantern" type="Label3D" parent="."]
+position = Vector3(3.55, 1.85, -0.25)
+billboard = 1
+shaded = false
+no_depth_test = true
+double_sided = true
+modulate = Color(0.99, 0.96, 0.9, 1)
+outline_modulate = Color(0.16, 0.1, 0.07, 1)
+text = "Lantern"
+font_size = 56
+outline_size = 12
+pixel_size = 0.005
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LabelBench" type="Label3D" parent="."]
+position = Vector3(5.15, 1.4, 0.35)
+billboard = 1
+shaded = false
+no_depth_test = true
+double_sided = true
+modulate = Color(0.99, 0.96, 0.9, 1)
+outline_modulate = Color(0.16, 0.1, 0.07, 1)
+text = "Bench"
+font_size = 56
+outline_size = 12
+pixel_size = 0.005
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0.35, 2.15, 10.3)
+rotation = Vector3(-0.1, 0, 0)
+current = true
+fov = 62

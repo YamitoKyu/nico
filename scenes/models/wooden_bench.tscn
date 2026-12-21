@@ -1,0 +1,217 @@
+[gd_scene load_steps=20 format=3 uid="uid://b006j0ceifrv7"]
+
+[sub_resource type="Gradient" id="Gradient_wood"]
+offsets = PackedFloat32Array(0, 0.34, 0.58, 0.8, 1)
+colors = PackedColorArray(0.32, 0.18, 0.08, 1, 0.56, 0.36, 0.16, 1, 0.74, 0.5, 0.25, 1, 0.46, 0.28, 0.12, 1, 0.3, 0.16, 0.07, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_wood"]
+noise_type = 3
+seed = 19
+frequency = 0.15
+fractal_type = 1
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_wood"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_wood")
+color_ramp = SubResource("Gradient_wood")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wood"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(1, 1, 1, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.8
+uv1_scale = Vector3(1.4, 3.2, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_frame"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.58, 0.44, 0.34, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.76
+uv1_scale = Vector3(1.1, 2.4, 1.1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_seat"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(1.02, 0.96, 0.88, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.8
+uv1_scale = Vector3(0.8, 2.8, 0.8)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_seat_b"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.84, 0.72, 0.58, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.82
+uv1_scale = Vector3(0.9, 2.6, 0.9)
+uv1_offset = Vector3(0.3, 0.2, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bolt"]
+diffuse_mode = 2
+specular_mode = 0
+albedo_color = Color(0.22, 0.18, 0.16, 1)
+roughness = 0.34
+metallic = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_leg_front"]
+size = Vector3(0.075, 0.46, 0.075)
+
+[sub_resource type="BoxMesh" id="BoxMesh_leg_back"]
+size = Vector3(0.075, 0.98, 0.075)
+
+[sub_resource type="BoxMesh" id="BoxMesh_seat_plank"]
+size = Vector3(1.66, 0.05, 0.115)
+
+[sub_resource type="BoxMesh" id="BoxMesh_apron"]
+size = Vector3(0.06, 0.08, 0.38)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stretcher"]
+size = Vector3(1.5, 0.045, 0.05)
+
+[sub_resource type="BoxMesh" id="BoxMesh_back_plank"]
+size = Vector3(1.66, 0.075, 0.04)
+
+[sub_resource type="BoxMesh" id="BoxMesh_arm_post"]
+size = Vector3(0.06, 0.18, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_arm_top"]
+size = Vector3(0.065, 0.04, 0.4)
+
+[sub_resource type="SphereMesh" id="SphereMesh_bolt"]
+radius = 0.016
+height = 0.032
+radial_segments = 8
+rings = 6
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_seat"]
+size = Vector3(1.82, 0.52, 0.55)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_back"]
+size = Vector3(1.7, 0.55, 0.12)
+
+[node name="WoodenBench" type="Node3D"]
+editor_description = "Park bench facing -Z. Origin on the ground at the center."
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="LegFrontL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.78, 0.23, -0.16)
+mesh = SubResource("BoxMesh_leg_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="LegBackL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.78, 0.49, 0.18)
+mesh = SubResource("BoxMesh_leg_back")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="ApronL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.7488, 0.43, -0.02)
+mesh = SubResource("BoxMesh_apron")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="ArmPostL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.8424, 0.58, -0.12)
+mesh = SubResource("BoxMesh_arm_post")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="ArmTopL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.8424, 0.68, 0.02)
+mesh = SubResource("BoxMesh_arm_top")
+surface_material_override/0 = SubResource("StandardMaterial3D_seat")
+
+[node name="LegFrontR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.78, 0.23, -0.16)
+mesh = SubResource("BoxMesh_leg_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="LegBackR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.78, 0.49, 0.18)
+mesh = SubResource("BoxMesh_leg_back")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="ApronR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.7488, 0.43, -0.02)
+mesh = SubResource("BoxMesh_apron")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="ArmPostR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.8424, 0.58, -0.12)
+mesh = SubResource("BoxMesh_arm_post")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="ArmTopR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.8424, 0.68, 0.02)
+mesh = SubResource("BoxMesh_arm_top")
+surface_material_override/0 = SubResource("StandardMaterial3D_seat")
+
+[node name="StretcherFront" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.12, -0.16)
+mesh = SubResource("BoxMesh_stretcher")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="StretcherBack" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.14, 0.18)
+mesh = SubResource("BoxMesh_stretcher")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="Seat0" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.49, -0.17)
+mesh = SubResource("BoxMesh_seat_plank")
+surface_material_override/0 = SubResource("StandardMaterial3D_seat_b")
+
+[node name="Seat1" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.49, -0.03)
+mesh = SubResource("BoxMesh_seat_plank")
+surface_material_override/0 = SubResource("StandardMaterial3D_seat")
+
+[node name="Seat2" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.49, 0.11)
+mesh = SubResource("BoxMesh_seat_plank")
+surface_material_override/0 = SubResource("StandardMaterial3D_seat_b")
+
+[node name="Back0" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.74, 0.21)
+rotation = Vector3(-0.16, 0, 0)
+mesh = SubResource("BoxMesh_back_plank")
+surface_material_override/0 = SubResource("StandardMaterial3D_seat")
+
+[node name="Back1" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.92, 0.21)
+rotation = Vector3(-0.16, 0, 0)
+mesh = SubResource("BoxMesh_back_plank")
+surface_material_override/0 = SubResource("StandardMaterial3D_seat_b")
+
+[node name="Bolt1" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.68, 0.74, 0.175)
+mesh = SubResource("SphereMesh_bolt")
+surface_material_override/0 = SubResource("StandardMaterial3D_bolt")
+
+[node name="Bolt2" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.68, 0.74, 0.175)
+mesh = SubResource("SphereMesh_bolt")
+surface_material_override/0 = SubResource("StandardMaterial3D_bolt")
+
+[node name="Bolt3" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.68, 0.92, 0.175)
+mesh = SubResource("SphereMesh_bolt")
+surface_material_override/0 = SubResource("StandardMaterial3D_bolt")
+
+[node name="Bolt4" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.68, 0.92, 0.175)
+mesh = SubResource("SphereMesh_bolt")
+surface_material_override/0 = SubResource("StandardMaterial3D_bolt")
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="Seat" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.26, -0.02)
+shape = SubResource("BoxShape3D_seat")
+
+[node name="Back" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.8, 0.2)
+shape = SubResource("BoxShape3D_back")

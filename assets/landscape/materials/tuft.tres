@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/landscape/shaders/tuft.gdshader" id="1_vbhrr"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_vbhrr")
+shader_parameter/base_color = null
+shader_parameter/tip_color = null
+shader_parameter/sway_amount = null

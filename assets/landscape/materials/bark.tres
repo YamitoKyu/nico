@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/landscape/shaders/triplanar.gdshader" id="1_stqkl"]
+[ext_resource type="Texture2D" path="res://assets/landscape/textures/bark.png" id="2_nwivt"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_stqkl")
+shader_parameter/albedo_tex = ExtResource("2_nwivt")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/uv_scale = 0.62
+shader_parameter/roughness_amount = 0.9

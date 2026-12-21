@@ -1,0 +1,305 @@
+[gd_scene load_steps=20 format=3 uid="uid://c2ep1wtojkei0"]
+
+[sub_resource type="Gradient" id="Gradient_wood"]
+offsets = PackedFloat32Array(0, 0.32, 0.55, 0.78, 1)
+colors = PackedColorArray(0.34, 0.18, 0.08, 1, 0.55, 0.34, 0.15, 1, 0.76, 0.52, 0.26, 1, 0.48, 0.28, 0.12, 1, 0.32, 0.17, 0.07, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_wood"]
+noise_type = 3
+seed = 11
+frequency = 0.16
+fractal_type = 1
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_wood"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_wood")
+color_ramp = SubResource("Gradient_wood")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wood"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(1, 1, 1, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.78
+uv1_scale = Vector3(1.6, 3.4, 1.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_frame"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.55, 0.42, 0.32, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.74
+uv1_scale = Vector3(1.2, 2.6, 1.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plank_a"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(1.05, 0.98, 0.9, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.8
+uv1_scale = Vector3(1.4, 3.2, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plank_b"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.86, 0.74, 0.6, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.82
+uv1_scale = Vector3(1.5, 3, 1.5)
+uv1_offset = Vector3(0.2, 0.35, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plank_c"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.7, 0.56, 0.42, 1)
+albedo_texture = SubResource("NoiseTexture2D_wood")
+roughness = 0.84
+uv1_scale = Vector3(1.3, 2.8, 1.3)
+uv1_offset = Vector3(0.45, 0.1, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_core"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.15, 0.08, 0.045, 1)
+roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nail"]
+diffuse_mode = 2
+specular_mode = 0
+albedo_color = Color(0.2, 0.17, 0.15, 1)
+roughness = 0.32
+metallic = 0.82
+
+[sub_resource type="BoxMesh" id="BoxMesh_post"]
+size = Vector3(0.1, 1, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rail_x"]
+size = Vector3(0.8, 0.1, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rail_z"]
+size = Vector3(0.1, 0.1, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_plank_front"]
+size = Vector3(0.78, 0.22, 0.045)
+
+[sub_resource type="BoxMesh" id="BoxMesh_plank_side"]
+size = Vector3(0.045, 0.22, 0.78)
+
+[sub_resource type="BoxMesh" id="BoxMesh_plank_top"]
+size = Vector3(0.78, 0.045, 0.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_core"]
+size = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="SphereMesh" id="SphereMesh_nail"]
+radius = 0.016
+height = 0.032
+radial_segments = 8
+rings = 6
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_crate"]
+size = Vector3(1, 1, 1)
+
+[node name="WoodenCrate" type="Node3D"]
+editor_description = "Framed wooden crate. Origin on the ground, one meter tall."
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Core" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("BoxMesh_core")
+surface_material_override/0 = SubResource("StandardMaterial3D_core")
+
+[node name="PostFL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.45, 0.5, -0.45)
+mesh = SubResource("BoxMesh_post")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="PostFR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.45, 0.5, -0.45)
+mesh = SubResource("BoxMesh_post")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="PostBL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.45, 0.5, 0.45)
+mesh = SubResource("BoxMesh_post")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="PostBR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.45, 0.5, 0.45)
+mesh = SubResource("BoxMesh_post")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="RailXLowF" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.05, -0.45)
+mesh = SubResource("BoxMesh_rail_x")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="RailXLowB" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.05, 0.45)
+mesh = SubResource("BoxMesh_rail_x")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="RailZLowL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.45, 0.05, 0)
+mesh = SubResource("BoxMesh_rail_z")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="RailZLowR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.45, 0.05, 0)
+mesh = SubResource("BoxMesh_rail_z")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="RailXHighF" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.95, -0.45)
+mesh = SubResource("BoxMesh_rail_x")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="RailXHighB" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.95, 0.45)
+mesh = SubResource("BoxMesh_rail_x")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="RailZHighL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.45, 0.95, 0)
+mesh = SubResource("BoxMesh_rail_z")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="RailZHighR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.45, 0.95, 0)
+mesh = SubResource("BoxMesh_rail_z")
+surface_material_override/0 = SubResource("StandardMaterial3D_frame")
+
+[node name="PlankFront0" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.19, -0.465)
+mesh = SubResource("BoxMesh_plank_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_c")
+
+[node name="PlankBack0" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.19, 0.465)
+mesh = SubResource("BoxMesh_plank_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_c")
+
+[node name="PlankLeft0" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.465, 0.19, 0)
+mesh = SubResource("BoxMesh_plank_side")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_c")
+
+[node name="PlankRight0" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.465, 0.19, 0)
+mesh = SubResource("BoxMesh_plank_side")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_c")
+
+[node name="PlankFront1" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.5, -0.465)
+mesh = SubResource("BoxMesh_plank_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_a")
+
+[node name="PlankBack1" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.5, 0.465)
+mesh = SubResource("BoxMesh_plank_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_a")
+
+[node name="PlankLeft1" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.465, 0.5, 0)
+mesh = SubResource("BoxMesh_plank_side")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_a")
+
+[node name="PlankRight1" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.465, 0.5, 0)
+mesh = SubResource("BoxMesh_plank_side")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_a")
+
+[node name="PlankFront2" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.81, -0.465)
+mesh = SubResource("BoxMesh_plank_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_b")
+
+[node name="PlankBack2" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.81, 0.465)
+mesh = SubResource("BoxMesh_plank_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_b")
+
+[node name="PlankLeft2" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.465, 0.81, 0)
+mesh = SubResource("BoxMesh_plank_side")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_b")
+
+[node name="PlankRight2" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.465, 0.81, 0)
+mesh = SubResource("BoxMesh_plank_side")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_b")
+
+[node name="PlankTop0" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.962, -0.31)
+mesh = SubResource("BoxMesh_plank_top")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_c")
+
+[node name="PlankTop1" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.962, 0)
+mesh = SubResource("BoxMesh_plank_top")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_a")
+
+[node name="PlankTop2" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.962, 0.31)
+mesh = SubResource("BoxMesh_plank_top")
+surface_material_override/0 = SubResource("StandardMaterial3D_plank_b")
+
+[node name="Nail1" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.36, 0.14, -0.512)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail2" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.36, 0.5, -0.512)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail3" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.36, 0.86, -0.512)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail4" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.36, 1.018, -0.28)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail5" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.36, 1.018, 0.28)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail6" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.36, 0.14, -0.512)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail7" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.36, 0.5, -0.512)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail8" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.36, 0.86, -0.512)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail9" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.36, 1.018, -0.28)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Nail10" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.36, 1.018, 0.28)
+mesh = SubResource("SphereMesh_nail")
+surface_material_override/0 = SubResource("StandardMaterial3D_nail")
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="Hull" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.5, 0)
+shape = SubResource("BoxShape3D_crate")

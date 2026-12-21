@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/landscape/shaders/foliage.gdshader" id="1_6fl54"]
+[ext_resource type="Texture2D" path="res://assets/landscape/textures/leaf.png" id="2_uk3a4"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_6fl54")
+shader_parameter/leaf_tex = ExtResource("2_uk3a4")
+shader_parameter/tint = Color(1.05, 1.12, 0.72, 1)
+shader_parameter/uv_scale = 0.95
+shader_parameter/sway_amount = 0.04

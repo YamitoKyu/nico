@@ -1,0 +1,411 @@
+[gd_scene load_steps=38 format=3 uid="uid://cm0cmo8iqdesy"]
+
+[sub_resource type="Gradient" id="Gradient_bark"]
+offsets = PackedFloat32Array(0, 0.4, 0.7, 1)
+colors = PackedColorArray(0.22, 0.12, 0.07, 1, 0.42, 0.25, 0.13, 1, 0.28, 0.16, 0.08, 1, 0.5, 0.32, 0.16, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_bark"]
+noise_type = 3
+seed = 3
+frequency = 0.14
+fractal_type = 2
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_bark"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_bark")
+color_ramp = SubResource("Gradient_bark")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bark"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.85, 0.8, 0.74, 1)
+albedo_texture = SubResource("NoiseTexture2D_bark")
+roughness = 0.9
+rim_enabled = true
+rim = 0.12
+rim_tint = 0.3
+uv1_scale = Vector3(2.4, 2.4, 2.4)
+uv1_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_knot"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.2, 0.11, 0.06, 1)
+roughness = 0.85
+
+[sub_resource type="Gradient" id="Gradient_leaf_dark"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.14, 0.34, 0.15, 1, 0.24, 0.46, 0.2, 1, 0.18, 0.4, 0.17, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_leaf_dark"]
+noise_type = 0
+seed = 5
+frequency = 0.05
+fractal_type = 1
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_leaf_dark"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_leaf_dark")
+color_ramp = SubResource("Gradient_leaf_dark")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_leaf_dark"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.95, 1, 0.95, 1)
+albedo_texture = SubResource("NoiseTexture2D_leaf_dark")
+roughness = 0.72
+rim_enabled = true
+rim = 0.22
+rim_tint = 0.55
+uv1_scale = Vector3(0.7, 0.7, 0.7)
+uv1_triplanar = true
+
+[sub_resource type="Gradient" id="Gradient_leaf_mid"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.26, 0.52, 0.2, 1, 0.4, 0.66, 0.28, 1, 0.32, 0.58, 0.22, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_leaf_mid"]
+noise_type = 0
+seed = 6
+frequency = 0.05
+fractal_type = 1
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_leaf_mid"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_leaf_mid")
+color_ramp = SubResource("Gradient_leaf_mid")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_leaf_mid"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(1, 1, 0.96, 1)
+albedo_texture = SubResource("NoiseTexture2D_leaf_mid")
+roughness = 0.68
+rim_enabled = true
+rim = 0.26
+rim_tint = 0.6
+uv1_scale = Vector3(0.65, 0.65, 0.65)
+uv1_triplanar = true
+
+[sub_resource type="Gradient" id="Gradient_leaf_light"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.46, 0.7, 0.3, 1, 0.6, 0.82, 0.4, 1, 0.5, 0.74, 0.32, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_leaf_light"]
+noise_type = 0
+seed = 8
+frequency = 0.045
+fractal_type = 1
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_leaf_light"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_leaf_light")
+color_ramp = SubResource("Gradient_leaf_light")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_leaf_light"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(1, 1, 0.95, 1)
+albedo_texture = SubResource("NoiseTexture2D_leaf_light")
+roughness = 0.62
+rim_enabled = true
+rim = 0.3
+rim_tint = 0.65
+uv1_scale = Vector3(0.6, 0.6, 0.6)
+uv1_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mushroom"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.84, 0.36, 0.28, 1)
+roughness = 0.5
+rim_enabled = true
+rim = 0.18
+rim_tint = 0.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mushroom_stem"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.94, 0.9, 0.8, 1)
+roughness = 0.55
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_spot"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.97, 0.94, 0.88, 1)
+roughness = 0.45
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_trunk"]
+top_radius = 0.11
+bottom_radius = 0.24
+height = 1.35
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_trunk_upper"]
+top_radius = 0.055
+bottom_radius = 0.12
+height = 0.72
+radial_segments = 10
+
+[sub_resource type="SphereMesh" id="SphereMesh_flare"]
+radius = 0.22
+height = 0.44
+radial_segments = 14
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_knot"]
+radius = 0.055
+height = 0.11
+radial_segments = 12
+rings = 6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_root"]
+top_radius = 0.035
+bottom_radius = 0.085
+height = 0.4
+radial_segments = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_puff_dark"]
+radius = 0.82
+height = 1.64
+radial_segments = 22
+rings = 12
+
+[sub_resource type="SphereMesh" id="SphereMesh_puff_left"]
+radius = 0.58
+height = 1.16
+radial_segments = 18
+rings = 10
+
+[sub_resource type="SphereMesh" id="SphereMesh_puff_right"]
+radius = 0.54
+height = 1.08
+radial_segments = 18
+rings = 10
+
+[sub_resource type="SphereMesh" id="SphereMesh_puff_front"]
+radius = 0.46
+height = 0.92
+radial_segments = 16
+rings = 10
+
+[sub_resource type="SphereMesh" id="SphereMesh_puff_top"]
+radius = 0.62
+height = 1.24
+radial_segments = 18
+rings = 10
+
+[sub_resource type="SphereMesh" id="SphereMesh_puff_crown"]
+radius = 0.34
+height = 0.68
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_sprig"]
+radius = 0.16
+height = 0.32
+radial_segments = 12
+rings = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_stem"]
+top_radius = 0.02
+bottom_radius = 0.028
+height = 0.09
+radial_segments = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_cap"]
+radius = 0.07
+height = 0.14
+radial_segments = 12
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_dot"]
+radius = 0.018
+height = 0.036
+radial_segments = 8
+rings = 6
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_low"]
+radius = 0.26
+height = 1.4
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_up"]
+radius = 0.13
+height = 0.7
+
+[node name="TreeStylized" type="Node3D"]
+editor_description = "Stylized layered tree. Origin on the ground at the trunk."
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Trunk" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.675, 0)
+mesh = SubResource("CylinderMesh_trunk")
+surface_material_override/0 = SubResource("StandardMaterial3D_bark")
+
+[node name="TrunkUpper" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.02, 1.58, 0)
+rotation = Vector3(0.04, 0, 0.07)
+mesh = SubResource("CylinderMesh_trunk_upper")
+surface_material_override/0 = SubResource("StandardMaterial3D_bark")
+
+[node name="Flare" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.09, 0)
+scale = Vector3(1.35, 0.42, 1.2)
+mesh = SubResource("SphereMesh_flare")
+surface_material_override/0 = SubResource("StandardMaterial3D_bark")
+
+[node name="KnotA" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.14, 0.72, 0.1)
+scale = Vector3(1.15, 0.85, 0.5)
+mesh = SubResource("SphereMesh_knot")
+surface_material_override/0 = SubResource("StandardMaterial3D_knot")
+
+[node name="KnotB" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.1, 1.12, -0.08)
+scale = Vector3(0.9, 0.7, 0.48)
+mesh = SubResource("SphereMesh_knot")
+surface_material_override/0 = SubResource("StandardMaterial3D_knot")
+
+[node name="RootA" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.26, 0.19, 0.05)
+rotation = Vector3(0.2, 0.4, 0.95)
+mesh = SubResource("CylinderMesh_root")
+surface_material_override/0 = SubResource("StandardMaterial3D_bark")
+
+[node name="RootB" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.24, 0.19, 0.08)
+rotation = Vector3(0.15, -0.2, -0.9)
+mesh = SubResource("CylinderMesh_root")
+surface_material_override/0 = SubResource("StandardMaterial3D_bark")
+
+[node name="RootC" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.04, 0.18, -0.22)
+rotation = Vector3(0.95, 0.1, 0.05)
+mesh = SubResource("CylinderMesh_root")
+surface_material_override/0 = SubResource("StandardMaterial3D_bark")
+
+[node name="RootD" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.06, 0.18, 0.22)
+rotation = Vector3(-0.9, 0.2, -0.08)
+mesh = SubResource("CylinderMesh_root")
+surface_material_override/0 = SubResource("StandardMaterial3D_bark")
+
+[node name="PuffDark" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.02, 2.02, 0.02)
+scale = Vector3(1.18, 0.74, 1.08)
+mesh = SubResource("SphereMesh_puff_dark")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_dark")
+
+[node name="PuffLeft" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.5, 2.28, 0.16)
+scale = Vector3(1.08, 0.88, 0.96)
+mesh = SubResource("SphereMesh_puff_left")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_mid")
+
+[node name="PuffRight" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.54, 2.22, -0.18)
+scale = Vector3(0.98, 0.9, 1.12)
+mesh = SubResource("SphereMesh_puff_right")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_mid")
+
+[node name="PuffFront" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.08, 2.1, -0.46)
+scale = Vector3(1.02, 0.8, 0.92)
+mesh = SubResource("SphereMesh_puff_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_light")
+
+[node name="PuffTop" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.02, 2.68, 0.04)
+scale = Vector3(0.96, 0.8, 0.98)
+mesh = SubResource("SphereMesh_puff_top")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_light")
+
+[node name="PuffCrown" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.05, 3.12, -0.02)
+scale = Vector3(0.95, 0.72, 0.95)
+mesh = SubResource("SphereMesh_puff_crown")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_light")
+
+[node name="SprigL" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.98, 2.22, 0.12)
+rotation = Vector3(0.2, 0.4, 0.7)
+scale = Vector3(0.7, 0.5, 1.15)
+mesh = SubResource("SphereMesh_sprig")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_light")
+
+[node name="SprigR" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.95, 2.32, -0.08)
+rotation = Vector3(0.15, -0.3, -0.65)
+scale = Vector3(0.75, 0.48, 1.05)
+mesh = SubResource("SphereMesh_sprig")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_mid")
+
+[node name="SprigTop" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.12, 3.32, 0.02)
+rotation = Vector3(0.45, 0.2, 0.15)
+scale = Vector3(0.8, 0.42, 1)
+mesh = SubResource("SphereMesh_sprig")
+surface_material_override/0 = SubResource("StandardMaterial3D_leaf_light")
+
+[node name="MushroomA" type="Node3D" parent="Model"]
+position = Vector3(-0.46, 0, 0.34)
+
+[node name="Stem" type="MeshInstance3D" parent="Model/MushroomA"]
+position = Vector3(0, 0.045, 0)
+mesh = SubResource("CylinderMesh_stem")
+surface_material_override/0 = SubResource("StandardMaterial3D_mushroom_stem")
+
+[node name="Cap" type="MeshInstance3D" parent="Model/MushroomA"]
+position = Vector3(0, 0.095, 0)
+scale = Vector3(1.05, 0.42, 1)
+mesh = SubResource("SphereMesh_cap")
+surface_material_override/0 = SubResource("StandardMaterial3D_mushroom")
+
+[node name="Spot" type="MeshInstance3D" parent="Model/MushroomA"]
+position = Vector3(0.02, 0.12, -0.02)
+mesh = SubResource("SphereMesh_dot")
+surface_material_override/0 = SubResource("StandardMaterial3D_spot")
+
+[node name="MushroomB" type="Node3D" parent="Model"]
+position = Vector3(0.4, 0, 0.22)
+scale = Vector3(0.75, 0.75, 0.75)
+
+[node name="Stem" type="MeshInstance3D" parent="Model/MushroomB"]
+position = Vector3(0, 0.045, 0)
+mesh = SubResource("CylinderMesh_stem")
+surface_material_override/0 = SubResource("StandardMaterial3D_mushroom_stem")
+
+[node name="Cap" type="MeshInstance3D" parent="Model/MushroomB"]
+position = Vector3(0, 0.09, 0)
+scale = Vector3(1, 0.4, 0.95)
+mesh = SubResource("SphereMesh_cap")
+surface_material_override/0 = SubResource("StandardMaterial3D_mushroom")
+
+[node name="Spot" type="MeshInstance3D" parent="Model/MushroomB"]
+position = Vector3(-0.015, 0.112, 0.01)
+scale = Vector3(0.8, 0.8, 0.8)
+mesh = SubResource("SphereMesh_dot")
+surface_material_override/0 = SubResource("StandardMaterial3D_spot")
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="Trunk" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.7, 0)
+shape = SubResource("CylinderShape3D_low")
+
+[node name="Crown" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0.02, 1.58, 0)
+shape = SubResource("CylinderShape3D_up")

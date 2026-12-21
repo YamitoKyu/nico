@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/landscape/shaders/water.gdshader" id="1_pedo2"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_pedo2")
+shader_parameter/deep_color = Color(0.08, 0.4, 0.52, 1)
+shader_parameter/shallow_color = Color(0.28, 0.7, 0.66, 1)
+shader_parameter/crest_color = null
+shader_parameter/alpha_amount = 0.8
+shader_parameter/wave_height = 0.012

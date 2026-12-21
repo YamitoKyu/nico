@@ -1,0 +1,199 @@
+[gd_scene load_steps=23 format=3 uid="uid://bo1jb31840gme"]
+
+[sub_resource type="Gradient" id="Gradient_stone"]
+offsets = PackedFloat32Array(0, 0.45, 0.75, 1)
+colors = PackedColorArray(0.45, 0.42, 0.38, 1, 0.68, 0.64, 0.58, 1, 0.54, 0.5, 0.46, 1, 0.74, 0.7, 0.62, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_stone"]
+noise_type = 3
+seed = 7
+frequency = 0.1
+fractal_type = 1
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_stone"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_stone")
+color_ramp = SubResource("Gradient_stone")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stone"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.95, 0.93, 0.9, 1)
+albedo_texture = SubResource("NoiseTexture2D_stone")
+roughness = 0.94
+uv1_scale = Vector3(1.5, 1.5, 1.5)
+uv1_triplanar = true
+
+[sub_resource type="Gradient" id="Gradient_stone_cool"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.42, 0.46, 0.48, 1, 0.62, 0.66, 0.68, 1, 0.5, 0.54, 0.56, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_stone_cool"]
+noise_type = 3
+seed = 9
+frequency = 0.12
+fractal_type = 1
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_stone_cool"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_stone_cool")
+color_ramp = SubResource("Gradient_stone_cool")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stone_cool"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.92, 0.94, 0.96, 1)
+albedo_texture = SubResource("NoiseTexture2D_stone_cool")
+roughness = 0.96
+uv1_scale = Vector3(1.7, 1.7, 1.7)
+uv1_triplanar = true
+
+[sub_resource type="Gradient" id="Gradient_moss"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.26, 0.4, 0.18, 1, 0.42, 0.6, 0.28, 1, 0.3, 0.48, 0.22, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_moss"]
+noise_type = 0
+seed = 4
+frequency = 0.08
+fractal_type = 1
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_moss"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_moss")
+color_ramp = SubResource("Gradient_moss")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_moss"]
+diffuse_mode = 2
+specular_mode = 2
+albedo_color = Color(0.95, 1, 0.95, 1)
+albedo_texture = SubResource("NoiseTexture2D_moss")
+roughness = 0.88
+rim_enabled = true
+rim = 0.15
+rim_tint = 0.4
+uv1_scale = Vector3(1.2, 1.2, 1.2)
+uv1_triplanar = true
+
+[sub_resource type="SphereMesh" id="SphereMesh_big"]
+radius = 0.48
+height = 0.96
+radial_segments = 14
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_left"]
+radius = 0.34
+height = 0.68
+radial_segments = 12
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_right"]
+radius = 0.3
+height = 0.6
+radial_segments = 12
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_front"]
+radius = 0.18
+height = 0.36
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_back"]
+radius = 0.14
+height = 0.28
+radial_segments = 10
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_pebble"]
+radius = 0.07
+height = 0.14
+radial_segments = 8
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_moss"]
+radius = 0.16
+height = 0.32
+radial_segments = 12
+rings = 8
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_big"]
+radius = 0.5
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_left"]
+radius = 0.32
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_right"]
+radius = 0.3
+
+[node name="RockCluster" type="Node3D"]
+editor_description = "Cluster of smooth stones. Origin on the ground."
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="StoneBig" type="MeshInstance3D" parent="Model"]
+position = Vector3(0, 0.36, 0)
+scale = Vector3(1.18, 0.74, 1.05)
+mesh = SubResource("SphereMesh_big")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="StoneLeft" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.5, 0.25, 0.1)
+rotation = Vector3(0.1, 0.4, 0.08)
+scale = Vector3(1.1, 0.7, 0.95)
+mesh = SubResource("SphereMesh_left")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="StoneRight" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.48, 0.28, -0.08)
+rotation = Vector3(-0.08, -0.5, 0.05)
+scale = Vector3(0.95, 0.86, 1.16)
+mesh = SubResource("SphereMesh_right")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone_cool")
+
+[node name="StoneFront" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.12, 0.13, 0.42)
+scale = Vector3(1.2, 0.62, 1.05)
+mesh = SubResource("SphereMesh_front")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="StoneBack" type="MeshInstance3D" parent="Model"]
+position = Vector3(-0.16, 0.12, -0.4)
+scale = Vector3(1, 0.7, 1.1)
+mesh = SubResource("SphereMesh_back")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone_cool")
+
+[node name="Pebble" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.46, 0.06, 0.34)
+scale = Vector3(1, 0.75, 1)
+mesh = SubResource("SphereMesh_pebble")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="Moss" type="MeshInstance3D" parent="Model"]
+position = Vector3(0.1, 0.56, -0.06)
+scale = Vector3(1.25, 0.32, 0.95)
+mesh = SubResource("SphereMesh_moss")
+surface_material_override/0 = SubResource("StandardMaterial3D_moss")
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="Big" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.36, 0)
+shape = SubResource("SphereShape3D_big")
+
+[node name="Left" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-0.5, 0.25, 0.1)
+shape = SubResource("SphereShape3D_left")
+
+[node name="Right" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0.48, 0.28, -0.08)
+shape = SubResource("SphereShape3D_right")

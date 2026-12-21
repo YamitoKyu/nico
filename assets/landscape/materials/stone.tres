@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/landscape/shaders/triplanar.gdshader" id="1_wvlak"]
+[ext_resource type="Texture2D" path="res://assets/landscape/textures/stone.png" id="2_4n1md"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_wvlak")
+shader_parameter/albedo_tex = ExtResource("2_4n1md")
+shader_parameter/tint = Color(0.72, 0.7, 0.66, 1)
+shader_parameter/uv_scale = 0.34
+shader_parameter/roughness_amount = 0.88
