@@ -27,14 +27,17 @@ const MIN_ZOOM_DIST := 0.85
 const MAX_ZOOM_DIST := 6.5
 const ZOOM_STEP := 0.45
 const ZOOM_SMOOTH := 12.0
-const ORBIT_SENSITIVITY := 0.006
+const ORBIT_SENSITIVITY := 0.0045   # rad/px at 100 % (Optionen -> Mausgeschwindigkeit)
 const MIN_PITCH := -1.15
 const MAX_PITCH := 0.35
 const FP_EYE_TARGET := Vector3(0.0, 0.66, 0.0)
 const FP_CROUCH_DROP := 0.45
 const FP_MIN_PITCH := -1.35
 const FP_MAX_PITCH := 1.35
-const FP_LOOK_SENSITIVITY := 0.003
+const FP_LOOK_SENSITIVITY := 0.0012  # rad/px at 100 % (was 0.003, too fast)
+
+const GameSettings := preload("res://scripts/game_settings.gd")
+const PauseMenu := preload("res://scripts/pause_menu.gd")
 
 @onready var _visual: Node3D = $Visual
 @onready var _camera: Camera3D = $Camera3D
@@ -66,6 +69,10 @@ var _cam_focus := CAM_TARGET
 
 func _ready() -> void:
 	_spawn = global_position
+	var pause_menu := PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	pause_menu.player = self
+	add_child(pause_menu)
 	if _collision != null and _collision.shape is CapsuleShape3D:
 		_shape = (_collision.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
 		_collision.shape = _shape
@@ -86,16 +93,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_V:
 			_set_first_person(not is_first_person)
 			return
-		elif event.physical_keycode == KEY_ESCAPE and is_first_person and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			return
 	if is_first_person:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			_cam_yaw -= event.relative.x * FP_LOOK_SENSITIVITY
-			_cam_pitch = clamp(_cam_pitch - event.relative.y * FP_LOOK_SENSITIVITY, FP_MIN_PITCH, FP_MAX_PITCH)
+			_cam_yaw -= event.relative.x * FP_LOOK_SENSITIVITY * GameSettings.get_mouse_sensitivity()
+			_cam_pitch = clamp(_cam_pitch - event.relative.y * FP_LOOK_SENSITIVITY * GameSettings.get_mouse_sensitivity(), FP_MIN_PITCH, FP_MAX_PITCH)
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -108,8 +112,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			_orbiting = false
 	elif event is InputEventMouseMotion and _orbiting:
-		_cam_yaw -= event.relative.x * ORBIT_SENSITIVITY
-		_cam_pitch = clamp(_cam_pitch - event.relative.y * ORBIT_SENSITIVITY, MIN_PITCH, MAX_PITCH)
+		_cam_yaw -= event.relative.x * ORBIT_SENSITIVITY * GameSettings.get_mouse_sensitivity()
+		_cam_pitch = clamp(_cam_pitch - event.relative.y * ORBIT_SENSITIVITY * GameSettings.get_mouse_sensitivity(), MIN_PITCH, MAX_PITCH)
 
 
 func _set_first_person(on: bool) -> void:
