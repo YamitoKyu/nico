@@ -72,6 +72,7 @@ func _apply_camera_transform() -> void:
 		cos(_cam_yaw) * cos_p
 	) * _cam_dist
 	_camera.position = CAM_TARGET + offset
+	_camera.set_meta("desired_local", _camera.position)
 	_camera.look_at(global_position + CAM_TARGET, Vector3.UP)
 
 

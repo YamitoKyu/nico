@@ -32,7 +32,8 @@ func _physics_process(_delta: float) -> void:
 		return
 
 	var focus := body.global_transform * focus_local
-	var rest := body.global_transform * _rest_local
+	var desired: Vector3 = get_meta("desired_local", _rest_local)
+	var rest := body.global_transform * desired
 	var travel := rest - focus
 	var distance := travel.length()
 	if distance < 0.001:
