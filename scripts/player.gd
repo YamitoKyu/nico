@@ -30,6 +30,11 @@ const ZOOM_SMOOTH := 12.0
 const ORBIT_SENSITIVITY := 0.006
 const MIN_PITCH := -1.15
 const MAX_PITCH := 0.35
+const FP_EYE_TARGET := Vector3(0.0, 0.66, 0.0)
+const FP_CROUCH_DROP := 0.45
+const FP_MIN_PITCH := -1.35
+const FP_MAX_PITCH := 1.35
+const FP_LOOK_SENSITIVITY := 0.003
 
 @onready var _visual: Node3D = $Visual
 @onready var _camera: Camera3D = $Camera3D
@@ -39,6 +44,8 @@ const MAX_PITCH := 0.35
 var is_crouching := false
 ## True while Shift-running / sprinting (informational).
 var is_running := false
+## True while in first-person perspective (toggle with V).
+var is_first_person := false
 
 var _spawn := Vector3.ZERO
 var _space_was_down := false
@@ -75,6 +82,21 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_V:
+			_set_first_person(not is_first_person)
+			return
+		elif event.physical_keycode == KEY_ESCAPE and is_first_person and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			return
+	if is_first_person:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_cam_yaw -= event.relative.x * FP_LOOK_SENSITIVITY
+			_cam_pitch = clamp(_cam_pitch - event.relative.y * FP_LOOK_SENSITIVITY, FP_MIN_PITCH, FP_MAX_PITCH)
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_cam_target_dist = clamp(_cam_target_dist - ZOOM_STEP, MIN_ZOOM_DIST, MAX_ZOOM_DIST)
@@ -90,16 +112,44 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cam_pitch = clamp(_cam_pitch - event.relative.y * ORBIT_SENSITIVITY, MIN_PITCH, MAX_PITCH)
 
 
+func _set_first_person(on: bool) -> void:
+	is_first_person = on
+	_orbiting = false
+	if _visual:
+		_visual.visible = not on
+	if _camera:
+		_camera.set_meta("first_person", on)
+	if on:
+		_cam_pitch = clamp(_cam_pitch, FP_MIN_PITCH, FP_MAX_PITCH)
+		_cam_focus = FP_EYE_TARGET - Vector3(0.0, FP_CROUCH_DROP if is_crouching else 0.0, 0.0)
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		_cam_pitch = clamp(_cam_pitch, MIN_PITCH, MAX_PITCH)
+		_cam_focus = CAM_TARGET - Vector3(0.0, CROUCH_CAMERA_DROP if is_crouching else 0.0, 0.0)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _camera:
+		_apply_camera_transform()
+
+
 func _process(delta: float) -> void:
 	if not _camera:
 		return
-	_cam_dist = lerpf(_cam_dist, _cam_target_dist, clamp(ZOOM_SMOOTH * delta, 0.0, 1.0))
-	var focus := CAM_TARGET - Vector3(0.0, CROUCH_CAMERA_DROP if is_crouching else 0.0, 0.0)
-	_cam_focus = _cam_focus.lerp(focus, clamp(8.0 * delta, 0.0, 1.0))
+	if is_first_person:
+		var eye := FP_EYE_TARGET - Vector3(0.0, FP_CROUCH_DROP if is_crouching else 0.0, 0.0)
+		_cam_focus = _cam_focus.lerp(eye, clamp(10.0 * delta, 0.0, 1.0))
+	else:
+		_cam_dist = lerpf(_cam_dist, _cam_target_dist, clamp(ZOOM_SMOOTH * delta, 0.0, 1.0))
+		var focus := CAM_TARGET - Vector3(0.0, CROUCH_CAMERA_DROP if is_crouching else 0.0, 0.0)
+		_cam_focus = _cam_focus.lerp(focus, clamp(8.0 * delta, 0.0, 1.0))
 	_apply_camera_transform()
 
 
 func _apply_camera_transform() -> void:
+	if is_first_person:
+		_camera.position = _cam_focus
+		_camera.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+		_camera.set_meta("desired_local", _camera.position)
+		return
 	var cos_p := cos(_cam_pitch)
 	var offset := Vector3(
 		sin(_cam_yaw) * cos_p,

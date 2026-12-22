@@ -21,6 +21,8 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if bool(get_meta("first_person", false)):
+		return
 	var body := get_parent() as Node3D
 	if body == null or not is_inside_tree():
 		return
