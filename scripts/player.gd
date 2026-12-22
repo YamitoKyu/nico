@@ -180,22 +180,15 @@ func _physics_process(delta: float) -> void:
 		if not is_crouching:
 			velocity.y = JUMP_VELOCITY
 
-	# Top speed: walk by default, Shift runs, a second of continuous running sprints.
+	# Top speed: walk by default, Shift immediately hits full sprint speed.
 	var shift := _run_held() and not is_crouching
-	if shift and wish.length_squared() > 0.0001:
-		_run_time += delta
-	else:
-		_run_time = 0.0
 	is_running = shift
 	var cap := WALK_SPEED
 	if is_crouching:
 		cap = CROUCH_SPEED
 	elif shift:
-		cap = SPRINT_SPEED if _run_time >= SPRINT_AFTER_SECONDS else RUN_SPEED
-	if cap < _speed_cap:
-		_speed_cap = move_toward(_speed_cap, cap, SPEED_RAMP * 3.0 * delta)
-	else:
-		_speed_cap = move_toward(_speed_cap, cap, SPEED_RAMP * delta)
+		cap = SPRINT_SPEED
+	_speed_cap = cap
 
 	var target := wish * _speed_cap
 	var rate := FRICTION if wish.length_squared() < 0.0001 else ACCELERATION
