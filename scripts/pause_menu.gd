@@ -5,6 +5,7 @@ extends CanvasLayer
 const GameSettings = preload("res://scripts/game_settings.gd")
 const THEME := preload("res://assets/ui/main_menu_theme.tres")
 const MAIN_MENU_SCENE := "res://scenes/main_menu.tscn"
+const DUNGEON_TEST_SCENE := "res://scenes/dungeon_test_zone.tscn"
 
 var player: Node = null
 
@@ -66,6 +67,7 @@ func _build() -> void:
 	_main_box.add_child(_title("Pause", 40))
 	_resume_button = _button("Fortsetzen", close)
 	_main_box.add_child(_resume_button)
+	_main_box.add_child(_button("Dungeon Test-Zone", _to_dungeon_test_zone))
 	_main_box.add_child(_button("Optionen", _show_options))
 	_main_box.add_child(_button("Hauptmenü", _to_main_menu))
 	_main_box.add_child(_button("Spiel beenden", func(): get_tree().quit()))
@@ -178,3 +180,13 @@ func _to_main_menu() -> void:
 	var err := get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 	if err != OK:
 		push_error("Pause menu could not open %s (%s)." % [MAIN_MENU_SCENE, error_string(err)])
+
+
+func _to_dungeon_test_zone() -> void:
+	_open = false
+	_root.visible = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var err := get_tree().change_scene_to_file(DUNGEON_TEST_SCENE)
+	if err != OK:
+		push_error("Pause menu could not open %s (%s)." % [DUNGEON_TEST_SCENE, error_string(err)])
