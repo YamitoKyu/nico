@@ -1,16 +1,43 @@
 extends Node3D
-## Procedural idle / walk / run for the VRoid Studio character (VRM 0.x exported
-## as a plain .glb, 52 J_Bip_* humanoid bones + J_Sec_* hair / coat / bust bones).
+## Animation driver for the VRoid Studio character (VRM 0.x exported as a plain .glb,
+## 52 J_Bip_* humanoid bones + J_Sec_* hair / coat / bust bones).
 ##
-## The GLB has no animation clips and its rest pose is a T-pose. Every frame this
-## script drops the arms into a relaxed stance and drives the humanoid bones
-## with sine-based cycles. Speed is read from the nearest CharacterBody3D parent
-## (same as bean_animator.gd). If a bone cannot be found it is skipped, so the
-## model simply stays in its rest pose instead of throwing errors.
+## Primary mode: Quaternius "Universal Animation Library" (CC0, Godot Standard). The
+## clips are retargeted onto the VRoid skeleton at load time by
+## res://assets/animations/quaternius_retargeter.gd (no editor clicks needed) and played
+## through an AnimationPlayer with 0.1-0.25 s crossfades:
+##   Idle, Walk, Run (Jog_Fwd), Sprint, Jump_Start -> Jump (loop) -> Jump_Land,
+##   Crouch_Idle, Crouch_Walk (Crouch_Fwd).
+## The state is derived from the CharacterBody3D parent (velocity, is_on_floor(), and the
+## "is_crouching" property that scripts/player.gd exposes). Hair, coat tails and bust
+## bones are not part of the library; they keep the procedural secondary motion below.
 ##
-## Axis notes (all J_Bip_* rest rotations are identity, the model faces -Z):
+## Fallback mode: if the library cannot be loaded (file missing, import failed) the old
+## procedural idle / walk / run (sine cycles) takes over, so the character never freezes
+## in a T-pose. The model is still the same VRoid rig: all J_Bip_* rest rotations are
+## identity, the rest pose is a T-pose and the model faces -Z.
+##
+## Axis notes for the procedural fallback:
 ##  - rotating about X by a positive angle swings a downward limb forward (-Z)
 ##  - rotating about Z by a positive angle lowers the left arm, negative the right
+
+const Retargeter := preload("res://assets/animations/quaternius_retargeter.gd")
+const LIBRARY_PATH := "res://assets/animations/quaternius/AnimationLibrary_Godot_Standard.gltf"
+
+## Seconds off the floor before the character counts as airborne (steps, slopes).
+const AIR_GRACE := 0.10
+## Jump_Start: skip the wind-up crouch (the physics jump is instant) and hand over
+## to the looping Jump pose after this many seconds of clip time.
+const JUMP_START_OFFSET := 0.06
+const JUMP_START_MAX := 0.55
+## Jump_Land: clip time where the landing crouch is over (recovered to standing).
+const LAND_DONE_AT := 0.80
+## Approximate ground speed (m/s, scene scale) each locomotion clip covers at 1x
+## playback; the playback speed follows the real speed to limit foot sliding.
+const NATURAL_SPEED := {&"Walk": 0.95, &"Run": 4.8, &"Sprint": 5.6, &"Crouch_Walk": 0.6}
+## Where in its cycle each locomotion clip has the left foot crossing the right one,
+## so Walk <-> Run <-> Sprint switches keep the legs in phase.
+const GAIT_PHASE := {&"Walk": 0.27, &"Run": 0.14, &"Sprint": 0.15, &"Crouch_Walk": 0.26}
 
 @export var walk_threshold := 0.3
 @export var run_threshold := 4.2
@@ -36,6 +63,19 @@ var _speed := 0.0
 
 var _material_cache := {}
 
+# Quaternius clip playback
+var _anim: AnimationPlayer
+var _clips_ok := false
+var _body: CharacterBody3D
+var _state := &""
+var _air_time := 0.0
+var _air_total := 0.0
+var _was_airborne := false
+var _land_t := -1.0
+var _moving := false
+var _running := false
+var _sprinting := false
+
 
 func _ready() -> void:
 	_skeleton = _find_skeleton(self)
@@ -44,8 +84,12 @@ func _ready() -> void:
 	if _skeleton == null:
 		push_warning("anime_girl_animator: no Skeleton3D found in the VRoid model.")
 		return
+	_body = _find_body()
 	_map_bones()
-	_apply_pose(0.0)
+	_clips_ok = _setup_quaternius()
+	if not _clips_ok:
+		print("[AnimeGirl/Quaternius] FALLBACK: using the procedural idle / walk / run.")
+		_apply_pose(0.0)
 
 
 func _process(delta: float) -> void:
@@ -64,7 +108,150 @@ func _process(delta: float) -> void:
 	var moving := maxf(_walk_amt, _run_amt)
 	var cycles_per_second := lerpf(1.5, 2.4, _run_amt)
 	_phase = fmod(_phase + delta * TAU * cycles_per_second * moving, TAU)
-	_apply_pose(delta)
+	if _clips_ok:
+		_update_clips(delta)
+		_apply_secondary(moving, sin(_phase))
+	else:
+		_apply_pose(delta)
+
+
+# ---------------------------------------------------------------- Quaternius clips
+
+func _setup_quaternius() -> bool:
+	var result: Dictionary = Retargeter.build(_skeleton, str(get_path_to(_skeleton)), LIBRARY_PATH)
+	print(result["log"])
+	var library = result["library"]
+	if library == null or not (result["loaded"] as Array).has("Idle"):
+		return false
+	_anim = AnimationPlayer.new()
+	_anim.name = "QuaterniusPlayer"
+	add_child(_anim)
+	_anim.root_node = NodePath("..")
+	_anim.add_animation_library("", library)
+	_anim.playback_default_blend_time = 0.15
+	_play(&"Idle", 0.0)
+	return true
+
+
+func _find_body() -> CharacterBody3D:
+	var node: Node = get_parent()
+	while node != null:
+		if node is CharacterBody3D:
+			return node as CharacterBody3D
+		node = node.get_parent()
+	return null
+
+
+func _resolve_clip(clip: StringName) -> StringName:
+	if _anim.has_animation(clip):
+		return clip
+	match clip:
+		&"Sprint":
+			return _resolve_clip(&"Run")
+		&"Run":
+			return _resolve_clip(&"Walk")
+		&"Crouch_Walk":
+			return _resolve_clip(&"Crouch_Idle")
+		&"Jump_Start", &"Jump_Land":
+			return _resolve_clip(&"Jump")
+		&"Walk", &"Crouch_Idle", &"Jump":
+			return &"Idle"
+	return &"Idle"
+
+
+## Crossfade to a clip. "from" >= 0 starts it at that clip time; otherwise a gait
+## clip inherits the leg phase of the gait clip it replaces.
+func _play(clip: StringName, blend: float, from := -1.0) -> void:
+	var resolved := _resolve_clip(clip)
+	if resolved == _state and _anim.is_playing():
+		return
+	var carry := -1.0
+	if from < 0.0 and _anim.is_playing() and GAIT_PHASE.has(_state) and GAIT_PHASE.has(resolved):
+		var old_len := _anim.get_animation(_state).length
+		var new_len := _anim.get_animation(resolved).length
+		var norm := fposmod(_anim.current_animation_position / old_len - float(GAIT_PHASE[_state]) + float(GAIT_PHASE[resolved]), 1.0)
+		carry = norm * new_len
+	_anim.play(resolved, blend)
+	if from >= 0.0:
+		_anim.seek(from, false)
+	elif carry >= 0.0:
+		_anim.seek(carry, false)
+	_state = resolved
+
+
+func _set_gait_speed(clip: StringName) -> void:
+	if NATURAL_SPEED.has(clip):
+		_anim.speed_scale = clampf(_speed / float(NATURAL_SPEED[clip]), 0.6, 2.0)
+	else:
+		_anim.speed_scale = 1.0
+
+
+func _update_clips(delta: float) -> void:
+	var on_floor := true
+	var vy := 0.0
+	var crouching := false
+	if _body != null:
+		on_floor = _body.is_on_floor()
+		vy = _body.velocity.y
+		crouching = bool(_body.get("is_crouching"))
+	if on_floor:
+		_air_time = 0.0
+	else:
+		_air_time += delta
+	var airborne := (not on_floor) and (_air_time > AIR_GRACE or vy > 2.0)
+
+	if airborne:
+		_air_total += delta
+		_land_t = -1.0
+		if not _was_airborne:
+			if vy > 1.0:
+				_play(&"Jump_Start", 0.08, JUMP_START_OFFSET)
+			else:
+				_play(&"Jump", 0.2)
+		elif _state == &"Jump_Start":
+			if _anim.current_animation_position > JUMP_START_MAX or vy < -0.5 or not _anim.is_playing():
+				_play(&"Jump", 0.25)
+		elif _state != &"Jump":
+			_play(&"Jump", 0.2)
+		_anim.speed_scale = 1.0
+		_was_airborne = true
+		return
+
+	# ---- touched down
+	if _was_airborne and on_floor:
+		if _air_total > 0.3 and not crouching:
+			_land_t = 0.0
+			_play(&"Jump_Land", 0.06)
+		_air_total = 0.0
+	_was_airborne = false
+
+	if _land_t >= 0.0:
+		_land_t += delta
+		var recovered := _anim.current_animation_position > LAND_DONE_AT or not _anim.is_playing()
+		if crouching or recovered or (_land_t > 0.2 and _speed > 0.8):
+			_land_t = -1.0
+		else:
+			_anim.speed_scale = 1.3
+			return
+
+	# ---- grounded locomotion
+	var want := &"Idle"
+	if crouching:
+		_moving = _speed > (0.15 if _moving else 0.3)
+		_running = false
+		_sprinting = false
+		want = &"Crouch_Walk" if _moving else &"Crouch_Idle"
+	else:
+		_moving = _speed > (0.2 if _moving else 0.35)
+		if _moving:
+			_running = _speed > (2.9 if _running else 3.3)
+			_sprinting = _speed > (5.5 if _sprinting else 5.9)
+			want = &"Sprint" if _sprinting else (&"Run" if _running else &"Walk")
+		else:
+			_running = false
+			_sprinting = false
+	_play(want, 0.18)
+	_set_gait_speed(_state)
 
 
 # ---------------------------------------------------------------- bones
@@ -159,12 +346,9 @@ func _find_skeleton(root: Node) -> Skeleton3D:
 
 
 func _horizontal_speed() -> float:
-	var node: Node = get_parent()
-	while node != null:
-		if node is CharacterBody3D:
-			var velocity := (node as CharacterBody3D).velocity
-			return Vector2(velocity.x, velocity.z).length()
-		node = node.get_parent()
+	if _body != null:
+		var velocity := _body.velocity
+		return Vector2(velocity.x, velocity.z).length()
 	return 0.0
 
 

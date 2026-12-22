@@ -1,12 +1,24 @@
 extends CharacterBody3D
 ## Third-person character controller.
-## WASD/arrows move, Space jumps, mouse wheel zooms in/out, right-mouse drag orbits camera.
+## WASD/arrows walk, hold Shift to run (keep running ~1 s to sprint), Space jumps,
+## hold Ctrl or toggle C to crouch, mouse wheel zooms in/out, right-mouse drag orbits camera.
+## anime_girl_animator.gd reads velocity, is_on_floor() and is_crouching to pick the
+## Quaternius Idle / Walk / Run / Sprint / Jump / Crouch clips.
 
-const MOVE_SPEED := 6.0
+const WALK_SPEED := 1.5
+const RUN_SPEED := 4.8
+const SPRINT_SPEED := 6.5
+const CROUCH_SPEED := 1.0
+const SPRINT_AFTER_SECONDS := 1.0   # continuous Shift-running before the sprint kicks in
+const SPEED_RAMP := 9.0             # m/s^2 for changing the top speed (walk -> run -> sprint)
 const ACCELERATION := 32.0
 const FRICTION := 40.0
 const JUMP_VELOCITY := 6.0
 const FALL_LIMIT := -10.0
+
+# Collision capsule while crouching (standing: 1.6 m tall, radius 0.3, see the scene).
+const CROUCH_HEIGHT := 1.1
+const CROUCH_CAMERA_DROP := 0.3
 
 # Metric scale (1 unit = 1 m, see metric_scale.gd): the player origin is the capsule centre,
 # 0.8 m above the feet, so 0.42 here is the 1.22 m chest / shoulder height.
@@ -21,6 +33,12 @@ const MAX_PITCH := 0.35
 
 @onready var _visual: Node3D = $Visual
 @onready var _camera: Camera3D = $Camera3D
+@onready var _collision: CollisionShape3D = get_node_or_null("CollisionShape3D")
+
+## True while crouched (read by anime_girl_animator.gd).
+var is_crouching := false
+## True while Shift-running / sprinting (informational).
+var is_running := false
 
 var _spawn := Vector3.ZERO
 var _space_was_down := false
@@ -29,10 +47,23 @@ var _cam_target_dist := 2.4
 var _cam_yaw := 0.42
 var _cam_pitch := -0.43
 var _orbiting := false
+var _shape: CapsuleShape3D
+var _stand_height := 1.6
+var _collision_base_y := 0.0
+var _crouch_toggle := false
+var _c_was_down := false
+var _run_time := 0.0
+var _speed_cap := WALK_SPEED
+var _cam_focus := CAM_TARGET
 
 
 func _ready() -> void:
 	_spawn = global_position
+	if _collision != null and _collision.shape is CapsuleShape3D:
+		_shape = (_collision.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
+		_collision.shape = _shape
+		_stand_height = _shape.height
+		_collision_base_y = _collision.position.y
 	if _camera:
 		var offset := _camera.position - CAM_TARGET
 		_cam_dist = clamp(offset.length(), MIN_ZOOM_DIST, MAX_ZOOM_DIST)
@@ -63,6 +94,8 @@ func _process(delta: float) -> void:
 	if not _camera:
 		return
 	_cam_dist = lerpf(_cam_dist, _cam_target_dist, clamp(ZOOM_SMOOTH * delta, 0.0, 1.0))
+	var focus := CAM_TARGET - Vector3(0.0, CROUCH_CAMERA_DROP if is_crouching else 0.0, 0.0)
+	_cam_focus = _cam_focus.lerp(focus, clamp(8.0 * delta, 0.0, 1.0))
 	_apply_camera_transform()
 
 
@@ -73,9 +106,9 @@ func _apply_camera_transform() -> void:
 		-sin(_cam_pitch),
 		cos(_cam_yaw) * cos_p
 	) * _cam_dist
-	_camera.position = CAM_TARGET + offset
+	_camera.position = _cam_focus + offset
 	_camera.set_meta("desired_local", _camera.position)
-	_camera.look_at(global_position + CAM_TARGET, Vector3.UP)
+	_camera.look_at(global_position + _cam_focus, Vector3.UP)
 
 
 func _physics_process(delta: float) -> void:
@@ -86,11 +119,35 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 
 	var jump := _jump_pressed()
-	if jump and is_on_floor():
-		velocity.y = JUMP_VELOCITY
-
 	var wish := _wish_direction()
-	var target := wish * MOVE_SPEED
+	_update_crouch()
+	if jump and is_on_floor():
+		if is_crouching and _crouch_toggle and not _crouch_held():
+			# Space while toggled-crouching stands up and jumps (if there is headroom).
+			if _can_stand():
+				_crouch_toggle = false
+				_set_crouch(false)
+		if not is_crouching:
+			velocity.y = JUMP_VELOCITY
+
+	# Top speed: walk by default, Shift runs, a second of continuous running sprints.
+	var shift := _run_held() and not is_crouching
+	if shift and wish.length_squared() > 0.0001:
+		_run_time += delta
+	else:
+		_run_time = 0.0
+	is_running = shift
+	var cap := WALK_SPEED
+	if is_crouching:
+		cap = CROUCH_SPEED
+	elif shift:
+		cap = SPRINT_SPEED if _run_time >= SPRINT_AFTER_SECONDS else RUN_SPEED
+	if cap < _speed_cap:
+		_speed_cap = move_toward(_speed_cap, cap, SPEED_RAMP * 3.0 * delta)
+	else:
+		_speed_cap = move_toward(_speed_cap, cap, SPEED_RAMP * delta)
+
+	var target := wish * _speed_cap
 	var rate := FRICTION if wish.length_squared() < 0.0001 else ACCELERATION
 	velocity.x = move_toward(velocity.x, target.x, rate * delta)
 	velocity.z = move_toward(velocity.z, target.z, rate * delta)
@@ -154,6 +211,54 @@ func _down(key: Key) -> bool:
 	return Input.is_physical_key_pressed(key)
 
 
+func _run_held() -> bool:
+	return (InputMap.has_action("sprint") and Input.is_action_pressed("sprint")) or _down(KEY_SHIFT)
+
+
+func _crouch_held() -> bool:
+	return (InputMap.has_action("crouch") and Input.is_action_pressed("crouch")) or _down(KEY_CTRL)
+
+
+## Hold Ctrl or toggle C. Standing back up only happens when nothing is above the head.
+## The state only changes on the floor so a jump keeps its pose.
+func _update_crouch() -> void:
+	var c_down := _down(KEY_C)
+	if c_down and not _c_was_down:
+		_crouch_toggle = not _crouch_toggle
+	_c_was_down = c_down
+	if not is_on_floor():
+		return
+	var want := _crouch_toggle or _crouch_held()
+	if want and not is_crouching:
+		_set_crouch(true)
+	elif not want and is_crouching and _can_stand():
+		_set_crouch(false)
+
+
+func _set_crouch(on: bool) -> void:
+	is_crouching = on
+	if _shape == null or _collision == null:
+		return
+	var height := CROUCH_HEIGHT if on else _stand_height
+	_shape.height = height
+	# Keep the feet where they are: the capsule bottom stays at the standing bottom.
+	_collision.position.y = _collision_base_y - (_stand_height - height) * 0.5
+
+
+func _can_stand() -> bool:
+	if _shape == null or _collision == null:
+		return true
+	var probe := CapsuleShape3D.new()
+	probe.radius = maxf(_shape.radius - 0.03, 0.05)
+	probe.height = _stand_height - 0.12   # clears the floor by 6 cm at the bottom, same top margin
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0.0, _collision_base_y, 0.0))
+	query.exclude = [get_rid()]
+	query.collision_mask = collision_mask
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
 func _jump_pressed() -> bool:
 	var from_action := InputMap.has_action("jump") and Input.is_action_just_pressed("jump")
 	var space_down := _down(KEY_SPACE)
@@ -164,6 +269,8 @@ func _jump_pressed() -> bool:
 
 func _respawn() -> void:
 	velocity = Vector3.ZERO
+	_crouch_toggle = false
+	_set_crouch(false)
 	global_position = _spawn
 	_visual.rotation = Vector3.ZERO
 	force_update_transform()
