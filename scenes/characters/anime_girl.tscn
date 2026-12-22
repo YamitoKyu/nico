@@ -4,11 +4,13 @@
 [ext_resource type="Script" path="res://assets/models/anime_girl_animator.gd" id="2_anim"]
 
 ; VRoid Studio model (VRM 0.x exported as .glb). Origin = feet (Y = 0).
-; Native height is 1.8145 m (hair top), scaled by 0.9093 to 1.65 m.
+; Strict 1:1 metric scale (1 Godot unit = 1 m): native height is 1.8145 m (hair top),
+; Model scale 0.8818 gives exactly 1.60 m (1.8145 * 0.8818 = 1.6000). Keep this
+; instance at scale 1 in scenes; see scripts/metric_scale.gd.
 ; VRM models face -Z, which is exactly what player.gd's look_at expects,
 ; so no extra rotation is needed.
 [node name="AnimeGirl" type="Node3D"]
 script = ExtResource("2_anim")
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
-transform = Transform3D(0.9093, 0, 0, 0, 0.9093, 0, 0, 0, 0.9093, 0, 0, 0)
+transform = Transform3D(0.8818, 0, 0, 0, 0.8818, 0, 0, 0, 0.8818, 0, 0, 0)

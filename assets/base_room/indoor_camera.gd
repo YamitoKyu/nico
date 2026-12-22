@@ -5,7 +5,7 @@ extends Camera3D
 ## child named Camera3D, so the boom stays parented here and only its position
 ## is pulled in when a wall or prop blocks the rest pose.
 
-@export var focus_local := Vector3(0.0, 0.52, 0.0)
+@export var focus_local := Vector3(0.0, 0.42, 0.0)
 @export var probe_radius := 0.18
 @export var clearance := 0.05
 @export var min_distance := 0.62

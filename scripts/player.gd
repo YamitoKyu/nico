@@ -8,10 +8,12 @@ const FRICTION := 40.0
 const JUMP_VELOCITY := 6.0
 const FALL_LIMIT := -10.0
 
-const CAM_TARGET := Vector3(0.0, 0.35, 0.0)
-const MIN_ZOOM_DIST := 1.2
-const MAX_ZOOM_DIST := 12.0
-const ZOOM_STEP := 0.65
+# Metric scale (1 unit = 1 m, see metric_scale.gd): the player origin is the capsule centre,
+# 0.8 m above the feet, so 0.42 here is the 1.22 m chest / shoulder height.
+const CAM_TARGET := Vector3(0.0, 0.42, 0.0)
+const MIN_ZOOM_DIST := 0.85
+const MAX_ZOOM_DIST := 6.5
+const ZOOM_STEP := 0.45
 const ZOOM_SMOOTH := 12.0
 const ORBIT_SENSITIVITY := 0.006
 const MIN_PITCH := -1.15
@@ -22,8 +24,8 @@ const MAX_PITCH := 0.35
 
 var _spawn := Vector3.ZERO
 var _space_was_down := false
-var _cam_dist := 7.0
-var _cam_target_dist := 7.0
+var _cam_dist := 2.4
+var _cam_target_dist := 2.4
 var _cam_yaw := 0.42
 var _cam_pitch := -0.43
 var _orbiting := false

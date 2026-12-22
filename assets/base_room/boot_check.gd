@@ -33,12 +33,12 @@ func _physics_process(_delta: float) -> void:
 		if not _camera_inside():
 			_fail("spawn camera is outside the room at %s" % _camera.global_position)
 			return
-		if _player.global_position.y < 0.7 or _player.global_position.y > 1.2:
+		if _player.global_position.y < 0.75 or _player.global_position.y > 0.95:
 			_fail("player did not settle on the floor at %s" % _player.global_position)
 			return
 		_phase = 1
 		_frames = 0
-		_player.global_position = Vector3(0.2, 1.2, -6.4)
+		_player.global_position = Vector3(0.2, 0.9, -6.4)
 		_player.velocity = Vector3.ZERO
 		return
 
@@ -50,7 +50,7 @@ func _physics_process(_delta: float) -> void:
 			return
 		_phase = 2
 		_frames = 0
-		_player.global_position = Vector3(-6.4, 1.2, 0.35)
+		_player.global_position = Vector3(-6.4, 0.9, 0.35)
 		_player.velocity = Vector3.ZERO
 		return
 
@@ -62,7 +62,7 @@ func _physics_process(_delta: float) -> void:
 			return
 		_phase = 3
 		_frames = 0
-		_player.global_position = Vector3(6.25, 1.2, -1.1)
+		_player.global_position = Vector3(6.25, 0.9, -1.1)
 		_player.velocity = Vector3.ZERO
 		return
 
@@ -74,7 +74,7 @@ func _physics_process(_delta: float) -> void:
 			return
 		_phase = 4
 		_frames = 0
-		_player.global_position = Vector3(-1.7, 1.05, 2.3)
+		_player.global_position = Vector3(-1.7, 0.9, 2.3)
 		_player.velocity = Vector3.ZERO
 		return
 
@@ -146,7 +146,7 @@ func _static_checks() -> String:
 	if door_z > 6.95:
 		return "door ray hit the wall instead of the door (z=%s)" % door_z
 	var ceil_hit := _ray(space, Vector3(0.0, 1.0, 0.0), Vector3(0.0, 7.0, 0.0))
-	if ceil_hit.is_empty() or float((ceil_hit.position as Vector3).y) > 5.85:
+	if ceil_hit.is_empty() or float((ceil_hit.position as Vector3).y) > 3.5:
 		return "ceiling collision missing or too high"
 	return ""
 
@@ -162,13 +162,13 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dicti
 
 
 func _inside_bench(p: Vector3) -> bool:
-	return p.x > -3.05 and p.x < -0.4 and p.y < 1.25 and p.z > 0.28 and p.z < 1.78
+	return p.x > -3.05 and p.x < -0.4 and p.y < 1.05 and p.z > 0.28 and p.z < 1.78
 
 
 func _camera_inside() -> bool:
 	var p := _camera.global_position
 	# Interior faces sit at 7.0. Keep the camera origin inside that shell.
-	return absf(p.x) < 6.92 and absf(p.z) < 6.92 and p.y > 0.35 and p.y < 5.35
+	return absf(p.x) < 6.92 and absf(p.z) < 6.92 and p.y > 0.35 and p.y < 3.35
 
 
 func _fail(message: String) -> void:
