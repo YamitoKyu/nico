@@ -13,7 +13,7 @@ height = 1.6
 script = ExtResource("1_zone")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.9, 21)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.9, 44)
 script = ExtResource("2_player")
 
 [node name="Visual" type="Node3D" parent="Player"]

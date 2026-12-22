@@ -1,227 +1,311 @@
 extends Node3D
-## Dungeon test zone: ONE modular kit, three live-switchable zone looks.
-## [1] Gewächshaus  [2] Gießerei  [3] Kryo-Labor  [4] Zisterne  |  [F] Taschenlampe  |  [V] Ego-Sicht  |  [ESC] Menü
-## Layout (grid cells are 4 m, ~24 x 20 m): start chamber -> corridor with iron arches -> 90 degree corner
-## -> T-junction -> (east: dead-end alcove) / (south: corridor -> vaulted central hall with 4 pillars).
-## The hall also loops back to the start chamber and has a second alcove.
+## Connected 4-zone dungeon labyrinth (4 m grid). Every zone has its own architecture builder AND its own
+## material set (one ModularDungeonKit per zone):
+##   Zone 1 Gewächshaus (start wing) -> Zone 2 Gießerei -> Zone 3 Kryo-Labor -> Zone 4 Zisterne -> shortcut gate [E] -> start.
+## [1]-[4] / Numpad: teleport to a zone entrance   [M] map   [F] flashlight   [E] shortcut gate   [V] first person
 
 const ThemeScript := preload("res://scripts/dungeon/zone_theme.gd")
 const KitScript := preload("res://scripts/dungeon/modular_kit.gd")
+const GreenhouseScript := preload("res://scripts/dungeon/zone_greenhouse.gd")
+const FoundryScript := preload("res://scripts/dungeon/zone_foundry.gd")
+const CryoScript := preload("res://scripts/dungeon/zone_cryo.gd")
+const CisternScript := preload("res://scripts/dungeon/zone_cistern.gd")
+const MinimapScript := preload("res://scripts/dungeon/dungeon_minimap.gd")
 
-const HUD_TEXT := "[1] Gewächshaus  [2] Gießerei  [3] Kryo-Labor  [4] Zisterne  |  [F] Taschenlampe  |  [V] Ego-Sicht  |  [ESC] Menü"
-const C := 4.0   # grid cell size in metres
+const HUD_TEXT := "[1] Gewächshaus  [2] Gießerei  [3] Kryo-Labor  [4] Zisterne  |  [F] Taschenlampe  |  [V] Ego-Sicht  |  [ESC] Menü  |  [M] Karte  |  [E] Tür"
+const ZONE_IDS := ["greenhouse", "foundry", "cryo", "cistern"]
+const C := 4.0
+const GATE_POS := Vector3(20.0, 0.0, 42.0)
+# zone -> [spawn position, facing direction]
+const SPAWNS := {
+	"greenhouse": [Vector3(8, 0.9, 44), Vector3(0, 0, -1)],
+	"foundry": [Vector3(22, 0.9, 18), Vector3(1, 0, 0)],
+	"cryo": [Vector3(46, 0.9, 18), Vector3(0, 0, 1)],
+	"cistern": [Vector3(42, 1.2, 42), Vector3(-1, 0, 0)],
+}
 
-var kit: KitScript
-var theme: ThemeScript
+var kits: Dictionary = {}
+var themes: Dictionary = {}
+var builders: Dictionary = {}
+var cells: Dictionary = {}
 var environment: Environment
 var flashlight: SpotLight3D
-var _zone_label: Label
+var current_zone := "greenhouse"
+var gate_open := false
+var _gate: StaticBody3D
+var _gate_light: OmniLight3D
 var _dungeon: Node3D
+var _zone_label: Label
+var _prompt: Label
+var _minimap: Control
 
 
 func _ready() -> void:
-	kit = KitScript.new()
+	builders = {"greenhouse": GreenhouseScript, "foundry": FoundryScript, "cryo": CryoScript, "cistern": CisternScript}
+	for z in ZONE_IDS:
+		var kit := KitScript.new()
+		var theme := ThemeScript.create_preset(z)
+		kit.apply_theme(theme)
+		kits[z] = kit
+		themes[z] = theme
+	_retexture()
 	_dungeon = Node3D.new()
 	_dungeon.name = "Dungeon"
 	add_child(_dungeon)
-	_build_layout()
+	_define_layout()
+	_build_cells()
+	_build_specials()
+	_optimize(_dungeon)
 	_setup_environment()
 	_setup_flashlight()
 	_setup_hud()
-	apply_zone("cistern")
+	teleport_to_zone("greenhouse")
 
+
+# ----------------------------------------------------------------------------------------------
+# Layout (grid cells of 4 m). Edge types: 0 wall, 1 doorway, 2 open, 3 shortcut gate.
+# ----------------------------------------------------------------------------------------------
+
+func _cell(x: int, z: int, zone: String) -> Vector2i:
+	var p := Vector2i(x, z)
+	if not cells.has(p):
+		cells[p] = {"zone": zone, "i": x, "j": z, "edges": [0, 0, 0, 0], "nz": ["", "", "", ""], "hall": false, "hx": 0, "hy": 0}
+	return p
+
+
+func _link(a: Vector2i, b: Vector2i, force: int = -1) -> void:
+	var d := b - a
+	var idx := -1
+	if d == Vector2i(0, -1):
+		idx = 0
+	elif d == Vector2i(1, 0):
+		idx = 1
+	elif d == Vector2i(0, 1):
+		idx = 2
+	elif d == Vector2i(-1, 0):
+		idx = 3
+	if idx < 0 or not cells.has(a) or not cells.has(b):
+		push_error("bad link %s -> %s" % [a, b])
+		return
+	var ca: Dictionary = cells[a]
+	var cb: Dictionary = cells[b]
+	var t := force
+	if t < 0:
+		t = 1 if (ca["zone"] != cb["zone"] or ca["hall"] != cb["hall"]) else 2
+	ca["edges"][idx] = t
+	cb["edges"][(idx + 2) % 4] = t
+
+
+func _chain(zone: String, pts: Array) -> void:
+	var prev := Vector2i(-999, -999)
+	for v in pts:
+		var p: Vector2i = v
+		_cell(p.x, p.y, zone)
+		if prev.x != -999:
+			_link(prev, p)
+		prev = p
+
+
+func _hall(zone: String, x0: int, z0: int, w: int, d: int) -> void:
+	for x in range(x0, x0 + w):
+		for z in range(z0, z0 + d):
+			_cell(x, z, zone)
+			cells[Vector2i(x, z)]["hall"] = true
+			cells[Vector2i(x, z)]["hx"] = x - x0
+			cells[Vector2i(x, z)]["hy"] = z - z0
+	for x in range(x0, x0 + w):
+		for z in range(z0, z0 + d):
+			if x + 1 < x0 + w:
+				_link(Vector2i(x, z), Vector2i(x + 1, z))
+			if z + 1 < z0 + d:
+				_link(Vector2i(x, z), Vector2i(x, z + 1))
+
+
+func _define_layout() -> void:
+	# Start wing: Gewächshaus (2x2 start room, winding main path, dead-end branch, shortcut return).
+	for p in [Vector2i(1, 10), Vector2i(2, 10), Vector2i(1, 11), Vector2i(2, 11)]:
+		_cell(p.x, p.y, "greenhouse")
+	_link(Vector2i(1, 10), Vector2i(2, 10))
+	_link(Vector2i(1, 11), Vector2i(2, 11))
+	_link(Vector2i(1, 10), Vector2i(1, 11))
+	_link(Vector2i(2, 10), Vector2i(2, 11))
+	_chain("greenhouse", [Vector2i(2, 10), Vector2i(2, 9), Vector2i(2, 8), Vector2i(2, 7), Vector2i(3, 7), Vector2i(4, 7), Vector2i(4, 6), Vector2i(4, 5), Vector2i(4, 4)])
+	_chain("greenhouse", [Vector2i(2, 8), Vector2i(1, 8), Vector2i(0, 8)])
+	_chain("greenhouse", [Vector2i(2, 10), Vector2i(3, 10), Vector2i(4, 10)])
+	# Generator wing: Gießerei (corridor, 2x2 casting hall, north dead-end loot alcove, east exit).
+	_hall("foundry", 8, 3, 2, 2)
+	_chain("foundry", [Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4)])
+	_link(Vector2i(4, 4), Vector2i(5, 4))
+	_link(Vector2i(7, 4), Vector2i(8, 4))
+	_chain("foundry", [Vector2i(9, 3), Vector2i(9, 2), Vector2i(9, 1)])
+	_chain("foundry", [Vector2i(9, 4), Vector2i(10, 4)])
+	# Mid wing: Kryo-Labor (long corridor with a branching side corridor).
+	_chain("cryo", [Vector2i(11, 4), Vector2i(11, 5), Vector2i(11, 6), Vector2i(11, 7), Vector2i(11, 8), Vector2i(11, 9), Vector2i(11, 10)])
+	_chain("cryo", [Vector2i(11, 7), Vector2i(12, 7), Vector2i(13, 7)])
+	_link(Vector2i(10, 4), Vector2i(11, 4))
+	# Monumental wing: Zisterne (entry causeway, 3x3 water hall, north dead end, west return corridor with gate).
+	_hall("cistern", 7, 9, 3, 3)
+	_chain("cistern", [Vector2i(10, 10)])
+	_link(Vector2i(11, 10), Vector2i(10, 10))
+	_link(Vector2i(10, 10), Vector2i(9, 10))
+	_chain("cistern", [Vector2i(8, 8), Vector2i(8, 7)])
+	_link(Vector2i(8, 9), Vector2i(8, 8))
+	_chain("cistern", [Vector2i(6, 10), Vector2i(5, 10)])
+	_link(Vector2i(7, 10), Vector2i(6, 10))
+	_link(Vector2i(5, 10), Vector2i(4, 10), 3)
+	# Neighbour zones (for ramps / transitions).
+	var dirs := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	for k in cells.keys():
+		var c: Dictionary = cells[k]
+		for s in range(4):
+			var q: Vector2i = k + dirs[s]
+			if int(c["edges"][s]) != 0 and cells.has(q):
+				c["nz"][s] = cells[q]["zone"]
+
+
+func _retexture() -> void:
+	# Cryo: brushed steel walls instead of stone. Cistern: warm sandstone walls (tinted Bricks108A) with paving floor.
+	var cryo: KitScript = kits["cryo"]
+	cryo.retexture(cryo.wall_mat, cryo.trim_mat, Vector3(0.6, 0.6, 0.6))
+	cryo.trim_mat.albedo_texture = null
+	cryo.wall_mat.albedo_texture = null
+	cryo.wall_mat.metallic = 0.45
+	cryo.wall_mat.roughness = 0.5
+	cryo.retexture(cryo.floor_mat, cryo.trim_mat, Vector3(0.7, 0.7, 0.7))
+	cryo.floor_mat.albedo_texture = null
+	cryo.floor_mat.metallic = 0.5
+	cryo.floor_mat.roughness = 0.45
+	var foundry: KitScript = kits["foundry"]
+	foundry.retexture(foundry.floor_mat, foundry.trim_mat, Vector3(0.8, 0.8, 0.8))
+	foundry.floor_mat.albedo_texture = null
+
+
+func _build_cells() -> void:
+	for k in cells.keys():
+		var c: Dictionary = cells[k]
+		var r := Node3D.new()
+		r.name = "Cell_%d_%d_%s" % [c["i"], c["j"], c["zone"]]
+		r.position = Vector3(float(c["i"]) * C, 0.0, float(c["j"]) * C)
+		_dungeon.add_child(r)
+		(builders[c["zone"]] as GDScript).call("build_cell", kits[c["zone"]], r, c)
+
+
+func _build_specials() -> void:
+	# Casting machinery in the middle of the foundry hall (cells 8..9 x 3..4 -> centre 36, 16).
+	FoundryScript.machine(kits["foundry"], _dungeon, Vector3(36, 0, 16))
+	# Shortcut gate between the cistern return corridor and the start wing.
+	var kit: KitScript = kits["foundry"]
+	_gate = StaticBody3D.new()
+	_gate.name = "ShortcutGate"
+	_gate.position = GATE_POS
+	_dungeon.add_child(_gate)
+	kit._mesh_box(_gate, Vector3(0.3, 2.9, 2.4), Vector3(0, 1.45, 0), kit.steel_dark_mat)
+	for y in [0.45, 1.45, 2.45]:
+		kit._mesh_box(_gate, Vector3(0.34, 0.16, 2.3), Vector3(0, y, 0), kit.hazard_mat)
+	kit._mesh_box(_gate, Vector3(0.34, 0.08, 1.4), Vector3(0, 1.95, 0), kit.accent_mat)
+	var wheel := kit._mesh_cyl(_gate, 0.3, 0.06, Vector3(0.22, 1.2, 0), kit.trim_mat, -1.0, 16)
+	wheel.rotation.z = PI * 0.5
+	kit._solid(_gate, Vector3(0.3, 2.9, 2.4), Vector3(0, 1.45, 0))
+	_gate_light = OmniLight3D.new()
+	_gate_light.position = Vector3(0, 2.4, 0)
+	_gate_light.omni_range = 5.0
+	_gate_light.light_color = Color(1.0, 0.25, 0.15)
+	_gate_light.light_energy = 1.2
+	_gate.add_child(_gate_light)
+
+
+func open_gate() -> void:
+	if gate_open:
+		return
+	gate_open = true
+	_gate_light.light_color = Color(0.3, 1.0, 0.4)
+	var tw := create_tween()
+	tw.tween_property(_gate, "position:y", GATE_POS.y + 3.3, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	if _minimap != null:
+		_minimap.set("gate_open", true)
+
+
+func _optimize(node: Node) -> void:
+	for ch in node.get_children():
+		if ch is MeshInstance3D:
+			(ch as MeshInstance3D).visibility_range_end = 38.0
+		elif ch is OmniLight3D:
+			var l := ch as OmniLight3D
+			l.distance_fade_enabled = true
+			l.distance_fade_begin = 20.0
+			l.distance_fade_length = 10.0
+		_optimize(ch)
+
+
+# ----------------------------------------------------------------------------------------------
+# Input / zone tracking
+# ----------------------------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_1, KEY_KP_1:
-				apply_zone("greenhouse")
+				teleport_to_zone("greenhouse")
 			KEY_2, KEY_KP_2:
-				apply_zone("foundry")
+				teleport_to_zone("foundry")
 			KEY_3, KEY_KP_3:
-				apply_zone("cryo")
+				teleport_to_zone("cryo")
 			KEY_4, KEY_KP_4:
-				apply_zone("cistern")
+				teleport_to_zone("cistern")
 			KEY_F:
 				if flashlight != null:
 					flashlight.visible = not flashlight.visible
+			KEY_M:
+				if _minimap != null:
+					_minimap.visible = not _minimap.visible
+			KEY_E:
+				if _near_gate():
+					open_gate()
 
 
-## Re-skins the whole dungeon: same geometry, different materials, lights, fog and prop groups.
-func apply_zone(id: String) -> void:
-	theme = ThemeScript.create_preset(id)
-	kit.apply_theme(theme)
-	get_tree().call_group("dg_moss", "set_visible", theme.show_moss)
-	get_tree().call_group("dg_pipes", "set_visible", theme.show_pipes)
-	get_tree().call_group("dg_tubes", "set_visible", theme.show_tubes)
-	get_tree().call_group("dg_water", "set_visible", theme.show_water)
-	environment.ambient_light_color = theme.ambient_color
-	environment.ambient_light_energy = theme.ambient_energy
-	environment.background_color = theme.fog_color
-	environment.fog_light_color = theme.fog_color
-	environment.fog_density = theme.fog_density
+func _near_gate() -> bool:
+	var p: Vector3 = $Player.global_position
+	return Vector2(p.x - GATE_POS.x, p.z - GATE_POS.z).length() < 3.6
+
+
+func teleport_to_zone(zone: String) -> void:
+	var sp: Array = SPAWNS[zone]
+	var pos: Vector3 = sp[0]
+	var dir: Vector3 = sp[1]
+	var player := $Player
+	player.global_position = pos
+	player.velocity = Vector3.ZERO
+	player.set("_spawn", pos)
+	player.set("_cam_yaw", atan2(-dir.x, -dir.z))
+	current_zone = zone
+	_apply_env(zone, 1.0)
+
+
+func _zone_at(p: Vector3) -> String:
+	var k := Vector2i(floori(p.x / C), floori(p.z / C))
+	if cells.has(k):
+		return String(cells[k]["zone"])
+	return current_zone
+
+
+func _process(delta: float) -> void:
+	var z := _zone_at($Player.global_position)
+	if z != current_zone:
+		current_zone = z
+	_apply_env(current_zone, 1.0 - exp(-delta * 3.0))
 	if _zone_label != null:
-		_zone_label.text = "Zone: " + theme.zone_name
+		_zone_label.text = "Zone: " + (themes[current_zone] as ThemeScript).zone_name
+	if _prompt != null:
+		_prompt.visible = (not gate_open) and _near_gate()
 
 
-# ----------------------------------------------------------------------------------------------
-# Layout
-# ----------------------------------------------------------------------------------------------
-
-func _room(cell: Vector2i, cells: Vector2i, openings: Array, label: String, pillars: bool = false) -> Node3D:
-	var r := kit.build_room(cells.x, cells.y, openings, label, pillars)
-	r.position = Vector3(cell.x * C, 0.0, cell.y * C)
-	_dungeon.add_child(r)
-	return r
-
-
-func _arch_ns(x: float, z: float) -> void:
-	# Partition spanning x (for north-south corridors), x/z = its min corner.
-	var a := kit.archway("IronArch")
-	a.position = Vector3(x, 0.0, z)
-	_dungeon.add_child(a)
-
-
-func _arch_ew(x: float, z: float) -> void:
-	# Partition spanning z (for east-west corridors), x/z = its min corner, z = far end of the span.
-	var a := kit.archway("IronArch")
-	a.position = Vector3(x, 0.0, z + C)
-	a.rotation.y = PI * 0.5
-	_dungeon.add_child(a)
-
-
-func _build_layout() -> void:
-	var one := Vector2i(1, 1)
-	var two := Vector2i(2, 2)
-	_room(Vector2i(0, 4), two, ["N1", "E0"], "StartChamber", true)
-	_room(Vector2i(1, 3), one, ["N0", "S0"], "Corridor_A1")
-	_room(Vector2i(1, 2), one, ["N0", "S0"], "Corridor_A2")
-	_room(Vector2i(1, 1), one, ["S0", "E0"], "Corner", true)
-	_room(Vector2i(2, 1), one, ["W0", "E0"], "Corridor_B")
-	_room(Vector2i(3, 1), one, ["W0", "E0", "S0"], "TJunction", true)
-	_room(Vector2i(4, 1), one, ["W0", "E0"], "Corridor_C")
-	_room(Vector2i(5, 1), one, ["W0"], "AlcoveEast", true)
-	_room(Vector2i(3, 2), one, ["N0", "S0"], "Corridor_D")
-	_room(Vector2i(3, 3), two, ["N0", "W1", "E0"], "VaultedHall", false)
-	_room(Vector2i(2, 4), one, ["W0", "E0"], "Corridor_Loop")
-	_room(Vector2i(5, 3), one, ["W0"], "AlcoveHall", true)
-	_build_props()
-	_spawn_pillars()
-
-
-func _spawn_pillars() -> void:
-	for p in [Vector3(16, 0, 14.2), Vector3(16, 0, 17.8), Vector3(14.2, 0, 16), Vector3(17.8, 0, 16)]:
-		var pil := kit.pillar()
-		pil.position = p
-		_dungeon.add_child(pil)
-
-
-func _build_props() -> void:
-	var d := _dungeon
-	var px := Vector3.RIGHT
-	var nx := Vector3.LEFT
-	var pz := Vector3.BACK
-	var nz := Vector3.FORWARD
-	# --- Start chamber (0..8 x 16..24) ---
-	kit.lantern(d, Vector3(0.4, 2.2, 19.0), px)
-	kit.lantern(d, Vector3(7.6, 2.2, 22.0), nx)
-	kit.lantern(d, Vector3(4.0, 2.2, 23.6), nz)
-	kit.crate(d, Vector3(1.2, 0, 23.0), 0.9)
-	kit.crate(d, Vector3(1.2, 0, 22.0), 0.7, 0.3)
-	kit.crate(d, Vector3(2.15, 0, 23.15), 0.6, 0.1)
-	kit.floor_grate(d, Vector3(5.5, 0, 18.5))
-	kit.pipe(d, Vector3(0.65, 3.1, 16.6), Vector3(0.65, 3.1, 23.4))
-	kit.cryo_tube(d, Vector3(6.9, 0, 23.0))
-	kit.cryo_tube(d, Vector3(5.8, 0, 23.0))
-	kit.moss_patch(d, Vector3(0.45, 1.0, 22.0), px, 0.8)
-	kit.moss_patch(d, Vector3(3.0, 0.03, 23.0), Vector3.UP, 0.7)
-	kit.hanging_vines(d, Vector3(6.5, 3.58, 17.5))
-	# --- Corridor A1 (4..8 x 12..16), A2 (4..8 x 8..12) ---
-	_arch_ns(4.0, 13.8)
-	_arch_ns(4.0, 9.8)
-	kit.lantern(d, Vector3(7.6, 2.2, 15.0), nx)
-	kit.moss_patch(d, Vector3(4.43, 1.2, 12.8), px, 0.7)
-	kit.moss_patch(d, Vector3(6.0, 0.03, 15.0), Vector3.UP, 0.6)
-	kit.hanging_vines(d, Vector3(5.5, 3.58, 12.8))
-	kit.pipe(d, Vector3(4.65, 3.05, 12.2), Vector3(4.65, 3.05, 15.8))
-	kit.lantern(d, Vector3(4.4, 2.2, 10.5), px)
-	kit.moss_patch(d, Vector3(7.57, 1.0, 9.0), nx, 0.7)
-	kit.pipe(d, Vector3(7.35, 3.05, 8.2), Vector3(7.35, 3.05, 11.8))
-	kit.cryo_tube(d, Vector3(7.0, 0, 11.0))
-	# --- Corner (4..8 x 4..8) ---
-	kit.lantern(d, Vector3(4.4, 2.2, 5.0), px)
-	kit.moss_patch(d, Vector3(6.0, 1.1, 4.43), pz, 0.8)
-	kit.hanging_vines(d, Vector3(6.5, 3.58, 5.5))
-	kit.crate(d, Vector3(4.95, 0, 4.95), 0.7, 0.4)
-	kit.pipe(d, Vector3(4.6, 3.1, 4.7), Vector3(7.4, 3.1, 4.7))
-	# --- Corridor B (8..12 x 4..8) ---
-	_arch_ew(9.8, 4.0)
-	kit.lantern(d, Vector3(10.0, 2.2, 4.4), pz)
-	kit.pipe(d, Vector3(8.2, 3.05, 4.7), Vector3(11.8, 3.05, 4.7))
-	kit.floor_grate(d, Vector3(10.0, 0, 6.0))
-	kit.moss_patch(d, Vector3(10.0, 0.03, 7.0), Vector3.UP, 0.6)
-	kit.cryo_tube(d, Vector3(8.9, 0, 7.0))
-	# --- T-junction (12..16 x 4..8) ---
-	kit.lantern(d, Vector3(14.0, 2.2, 4.4), pz)
-	kit.hanging_lantern(d, Vector3(14.0, 3.6, 6.0))
-	kit.cryo_tube(d, Vector3(13.2, 0, 5.0))
-	kit.cryo_tube(d, Vector3(14.8, 0, 5.0))
-	kit.pipe(d, Vector3(12.2, 3.1, 4.7), Vector3(15.8, 3.1, 4.7))
-	kit.moss_patch(d, Vector3(14.0, 1.2, 4.43), pz, 0.7)
-	# --- Corridor C (16..20 x 4..8) ---
-	_arch_ew(17.8, 4.0)
-	kit.lantern(d, Vector3(18.0, 2.2, 7.6), nz)
-	kit.moss_patch(d, Vector3(18.0, 1.0, 4.43), pz, 0.8)
-	kit.crate(d, Vector3(19.0, 0, 4.95), 0.8, 0.2)
-	kit.pipe(d, Vector3(16.2, 3.05, 4.7), Vector3(19.8, 3.05, 4.7))
-	kit.hanging_vines(d, Vector3(18.0, 3.58, 6.0))
-	# --- Alcove east, dead end (20..24 x 4..8) ---
-	kit.lantern(d, Vector3(23.6, 2.2, 5.5), nx)
-	kit.crate(d, Vector3(23.0, 0, 4.95), 0.8)
-	kit.crate(d, Vector3(23.0, 0, 5.95), 0.7, 0.35)
-	kit.moss_patch(d, Vector3(23.57, 1.0, 6.8), nx, 0.9)
-	kit.floor_grate(d, Vector3(21.5, 0, 6.0))
-	kit.cryo_tube(d, Vector3(23.0, 0, 7.0))
-	kit.pipe(d, Vector3(20.5, 3.1, 4.7), Vector3(23.5, 3.1, 4.7))
-	kit.hanging_vines(d, Vector3(22.0, 3.58, 6.0))
-	# --- Corridor D (12..16 x 8..12) ---
-	_arch_ns(12.0, 9.8)
-	kit.lantern(d, Vector3(12.4, 2.2, 11.0), px)
-	kit.moss_patch(d, Vector3(15.57, 1.1, 9.2), nx, 0.8)
-	kit.pipe(d, Vector3(12.7, 3.05, 8.2), Vector3(12.7, 3.05, 11.8))
-	kit.hanging_vines(d, Vector3(14.0, 3.58, 10.5))
-	kit.cryo_tube(d, Vector3(15.0, 0, 11.0))
-	# --- Vaulted hall (12..20 x 12..20) ---
-	kit.pedestal_orb(d, Vector3(16, 0, 16))
-	kit.hanging_lantern(d, Vector3(16.0, 3.6, 16.0), true)
-	kit.lantern(d, Vector3(12.4, 2.2, 13.8), px)
-	kit.lantern(d, Vector3(19.6, 2.2, 18.0), nx)
-	kit.lantern(d, Vector3(14.0, 2.2, 19.6), nz)
-	kit.lantern(d, Vector3(18.0, 2.2, 19.6), nz)
-	kit.pipe(d, Vector3(12.6, 3.1, 19.3), Vector3(19.4, 3.1, 19.3))
-	kit.cryo_tube(d, Vector3(15.0, 0, 19.1))
-	kit.cryo_tube(d, Vector3(17.0, 0, 19.1))
-	kit.moss_patch(d, Vector3(17.5, 1.2, 12.43), pz, 0.9)
-	kit.moss_patch(d, Vector3(19.57, 0.9, 17.0), nx, 0.9)
-	kit.moss_patch(d, Vector3(13.2, 0.03, 18.2), Vector3.UP, 0.7)
-	kit.hanging_vines(d, Vector3(14.0, 3.58, 17.5))
-	kit.hanging_vines(d, Vector3(18.0, 3.58, 14.0))
-	kit.crate(d, Vector3(19.1, 0, 19.1), 0.8, 0.2)
-	kit.crate(d, Vector3(19.15, 0, 18.1), 0.6, 0.5)
-	kit.floor_grate(d, Vector3(16.0, 0, 12.9))
-	# --- Alcove hall (20..24 x 12..16) ---
-	kit.lantern(d, Vector3(23.6, 2.2, 14.0), nx)
-	kit.crate(d, Vector3(23.0, 0, 12.95), 0.8)
-	kit.moss_patch(d, Vector3(22.0, 1.2, 12.43), pz, 0.8)
-	kit.hanging_vines(d, Vector3(22.0, 3.58, 14.0))
-	kit.cryo_tube(d, Vector3(23.0, 0, 15.0))
-	kit.pipe(d, Vector3(20.5, 3.1, 15.3), Vector3(23.5, 3.1, 15.3))
-	# --- Loop corridor (8..12 x 16..20) ---
-	_arch_ew(9.8, 16.0)
-	kit.lantern(d, Vector3(10.0, 2.2, 16.4), pz)
-	kit.moss_patch(d, Vector3(10.0, 1.0, 19.57), nz, 0.8)
-	kit.pipe(d, Vector3(8.2, 3.05, 19.3), Vector3(11.8, 3.05, 19.3))
-	kit.cryo_tube(d, Vector3(8.9, 0, 17.0))
+func _apply_env(zone: String, k: float) -> void:
+	var t: ThemeScript = themes[zone]
+	environment.ambient_light_color = environment.ambient_light_color.lerp(t.ambient_color, k)
+	environment.ambient_light_energy = lerpf(environment.ambient_light_energy, t.ambient_energy, k)
+	environment.background_color = environment.background_color.lerp(t.fog_color, k)
+	environment.fog_light_color = environment.fog_light_color.lerp(t.fog_color, k)
+	environment.fog_density = lerpf(environment.fog_density, t.fog_density, k)
 
 
 # ----------------------------------------------------------------------------------------------
@@ -258,10 +342,6 @@ func _setup_environment() -> void:
 func _setup_flashlight() -> void:
 	var player := get_node_or_null("Player")
 	if player == null:
-		return
-	var existing := player.find_child("SpotLight3D", true, false)
-	if existing != null:
-		flashlight = existing as SpotLight3D
 		return
 	var cam := player.get_node_or_null("Camera3D") as Node3D
 	if cam == null:
@@ -300,10 +380,36 @@ func _setup_hud() -> void:
 	panel.add_child(box)
 	var hint := Label.new()
 	hint.text = HUD_TEXT
-	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", Color(0.92, 0.9, 0.82))
 	box.add_child(hint)
 	_zone_label = Label.new()
 	_zone_label.add_theme_font_size_override("font_size", 16)
 	_zone_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.75))
 	box.add_child(_zone_label)
+	_prompt = Label.new()
+	_prompt.text = "[E] Abkürzungs-Tor öffnen"
+	_prompt.add_theme_font_size_override("font_size", 22)
+	_prompt.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_prompt.add_theme_constant_override("outline_size", 6)
+	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt.offset_left = -200
+	_prompt.offset_right = 200
+	_prompt.offset_top = -140
+	_prompt.offset_bottom = -100
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.visible = false
+	layer.add_child(_prompt)
+	_minimap = MinimapScript.new()
+	_minimap.name = "Minimap"
+	layer.add_child(_minimap)
+	_minimap.call("setup", cells, $Player, GATE_POS)
+	var ms: Vector2 = _minimap.size
+	_minimap.anchor_left = 1.0
+	_minimap.anchor_right = 1.0
+	_minimap.offset_left = -ms.x - 14.0
+	_minimap.offset_right = -14.0
+	_minimap.offset_top = 12.0
+	_minimap.offset_bottom = 12.0 + ms.y
+	_minimap.visible = true

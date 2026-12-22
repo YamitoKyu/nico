@@ -66,6 +66,7 @@ func _init() -> void:
 	accent_mat.shader = ACCENT_SHADER
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = WATER_SHADER
+	_make_extra_materials()
 
 
 # ----------------------------------------------------------------------------------------------
@@ -131,7 +132,7 @@ func apply_theme(t: ThemeScript) -> void:
 	for l in accent_lights:
 		if is_instance_valid(l):
 			l.light_color = t.accent_color
-			l.light_energy = clampf(t.accent_energy * 0.35, 0.3, 2.0)
+			l.light_energy = clampf(t.accent_energy * 0.7, 0.4, 3.0)
 
 
 # ----------------------------------------------------------------------------------------------
@@ -645,3 +646,276 @@ func floor_grate(parent: Node3D, pos: Vector3, size: float = 1.0) -> Node3D:
 	_mesh_box(n, Vector3(size + 0.1, 0.05, 0.06), Vector3(0, 0.03, size * 0.5), trim_mat)
 	_mesh_box(n, Vector3(size + 0.1, 0.05, 0.06), Vector3(0, 0.03, -size * 0.5), trim_mat)
 	return n
+
+
+
+# ==============================================================================================
+# Zone architecture helpers (used by zone_greenhouse / zone_foundry / zone_cryo / zone_cistern)
+# Each zone owns ONE kit instance, so every zone has its own independent material set.
+# Cell frame: x 0..4 east, z 0..4 south, y up. Side index: 0 = N, 1 = E, 2 = S, 3 = W.
+# Edge types: 0 wall, 1 doorway, 2 fully open, 3 doorway with the shortcut gate.
+# ==============================================================================================
+
+var vine_mat: StandardMaterial3D
+var leaf_mat: StandardMaterial3D
+var soil_mat: StandardMaterial3D
+var ice_mat: StandardMaterial3D
+var hazard_mat: StandardMaterial3D
+var steel_dark_mat: StandardMaterial3D
+var fall_mat: StandardMaterial3D
+
+
+func _make_extra_materials() -> void:
+	glass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	vine_mat = StandardMaterial3D.new()
+	vine_mat.albedo_color = Color(0.1, 0.2, 0.07)
+	vine_mat.roughness = 0.9
+	leaf_mat = StandardMaterial3D.new()
+	leaf_mat.albedo_color = Color(0.1, 0.3, 0.09)
+	leaf_mat.roughness = 0.85
+	leaf_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	soil_mat = StandardMaterial3D.new()
+	soil_mat.albedo_color = Color(0.1, 0.065, 0.04)
+	soil_mat.roughness = 1.0
+	ice_mat = StandardMaterial3D.new()
+	ice_mat.albedo_color = Color(0.72, 0.9, 1.0, 0.72)
+	ice_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ice_mat.roughness = 0.08
+	ice_mat.metallic_specular = 0.9
+	ice_mat.emission_enabled = true
+	ice_mat.emission = Color(0.3, 0.6, 0.95)
+	ice_mat.emission_energy_multiplier = 0.5
+	hazard_mat = StandardMaterial3D.new()
+	hazard_mat.albedo_color = Color(0.88, 0.66, 0.05)
+	hazard_mat.roughness = 0.7
+	steel_dark_mat = StandardMaterial3D.new()
+	steel_dark_mat.albedo_color = Color(0.2, 0.2, 0.22)
+	steel_dark_mat.metallic = 0.3
+	steel_dark_mat.roughness = 0.6
+	fall_mat = StandardMaterial3D.new()
+	fall_mat.albedo_color = Color(0.35, 0.9, 0.9, 0.5)
+	fall_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fall_mat.emission_enabled = true
+	fall_mat.emission = Color(0.1, 0.75, 0.75)
+	fall_mat.emission_energy_multiplier = 1.2
+	fall_mat.roughness = 0.1
+
+
+## Copies the PBR texture set of another material (used to give a zone a different wall/floor stone).
+func retexture(target: StandardMaterial3D, source: StandardMaterial3D, uv_scale: Vector3) -> void:
+	target.albedo_texture = source.albedo_texture
+	target.normal_texture = source.normal_texture
+	target.roughness_texture = source.roughness_texture
+	target.uv1_scale = uv_scale
+
+
+func seg_node(parent: Node3D, side: int) -> Node3D:
+	var seg := Node3D.new()
+	seg.name = "Side%d" % side
+	match side:
+		1:
+			seg.position = Vector3(CELL, 0.0, 0.0)
+			seg.rotation.y = -PI * 0.5
+		2:
+			seg.position = Vector3(CELL, 0.0, CELL)
+			seg.rotation.y = PI
+		3:
+			seg.position = Vector3(0.0, 0.0, CELL)
+			seg.rotation.y = PI * 0.5
+	parent.add_child(seg)
+	return seg
+
+
+## Frame whose local x runs across the corridor and local z along it (axis along world z or x).
+func axis_frame(parent: Node3D, along_z: bool) -> Node3D:
+	var n := Node3D.new()
+	n.name = "AxisFrame"
+	if not along_z:
+		n.position = Vector3(0, 0, CELL)
+		n.rotation.y = PI * 0.5
+	parent.add_child(n)
+	return n
+
+
+## x range of a wall-side decoration so it does not block a doorway of the perpendicular neighbour side.
+func side_span(e: Array, s: int) -> Vector2:
+	var x0 := 0.9 if int(e[(s + 3) % 4]) != 0 else 0.0
+	var x1 := CELL - 0.9 if int(e[(s + 1) % 4]) != 0 else CELL
+	return Vector2(x0, x1)
+
+
+func wall_panel(seg: Node3D, h: float, mat: Material, y0: float = 0.0) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Body"
+	seg.add_child(body)
+	var size := Vector3(CELL, h - y0, WALL_T)
+	var pos := Vector3(CELL * 0.5, (h + y0) * 0.5, WALL_T * 0.5)
+	_mesh_box(seg, size, pos, mat)
+	_solid(body, size, pos)
+
+
+## Doorway wall segment. style: "round" (stone arch), "flat" (heavy rectangular steel frame), "octa" (chamfered sci-fi frame).
+func door_panel(seg: Node3D, h: float, mat: Material, y0: float = 0.0, style: String = "round") -> void:
+	var body := StaticBody3D.new()
+	body.name = "Body"
+	seg.add_child(body)
+	var t := WALL_T
+	var jw := (CELL - OPEN_W) * 0.5
+	for xc in [jw * 0.5, CELL - jw * 0.5]:
+		var size := Vector3(jw, h - y0, t)
+		var pos := Vector3(xc, (h + y0) * 0.5, t * 0.5)
+		_mesh_box(seg, size, pos, mat)
+		_solid(body, size, pos)
+	match style:
+		"flat":
+			var top := 3.0
+			var ls := Vector3(OPEN_W, h - top, t)
+			var lp := Vector3(CELL * 0.5, (h + top) * 0.5, t * 0.5)
+			_mesh_box(seg, ls, lp, mat)
+			_solid(body, ls, lp)
+			_mesh_box(seg, Vector3(OPEN_W + 0.3, 0.22, t + 0.14), Vector3(CELL * 0.5, top - 0.05, t * 0.5), steel_dark_mat)
+			for x in [jw - 0.06, CELL - jw + 0.06]:
+				_mesh_box(seg, Vector3(0.2, top, t + 0.14), Vector3(x, top * 0.5, t * 0.5), steel_dark_mat)
+		"octa":
+			var top := 2.6
+			var ls := Vector3(OPEN_W, h - top, t)
+			var lp := Vector3(CELL * 0.5, (h + top) * 0.5, t * 0.5)
+			_mesh_box(seg, ls, lp, mat)
+			_solid(body, ls, lp)
+			for x in [jw + 0.05, CELL - jw - 0.05]:
+				_mesh_box(seg, Vector3(0.62, 0.62, t), Vector3(x, top - 0.05, t * 0.5), mat, Vector3(0, 0, PI * 0.25))
+				_mesh_box(seg, Vector3(0.7, 0.1, t + 0.1), Vector3(x, top - 0.12, t * 0.5), trim_mat, Vector3(0, 0, PI * 0.25))
+			_mesh_box(seg, Vector3(OPEN_W - 0.5, 0.1, t + 0.1), Vector3(CELL * 0.5, top + 0.02, t * 0.5), trim_mat)
+			for x in [jw - 0.04, CELL - jw + 0.04]:
+				_mesh_box(seg, Vector3(0.1, top - 0.35, t + 0.1), Vector3(x, (top - 0.35) * 0.5, t * 0.5), trim_mat)
+			_mesh_box(seg, Vector3(OPEN_W - 0.7, 0.05, 0.06), Vector3(CELL * 0.5, top - 0.1, t * 0.5), accent_mat)
+		_:
+			arch_lintel(seg, jw, CELL - jw, t, h, mat)
+			_solid(body, Vector3(OPEN_W, h - CROWN_Y, t), Vector3(CELL * 0.5, (h + CROWN_Y) * 0.5, t * 0.5))
+			_iron_arch(seg, jw, CELL - jw, t)
+
+
+func arch_lintel(parent: Node3D, x0: float, x1: float, t: float, top: float, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := _arch_points(x0, x1, 16)
+	for i in range(pts.size() - 1):
+		var a := pts[i]
+		var b := pts[i + 1]
+		_quad(st, Vector3(a.x, a.y, t), Vector3(b.x, b.y, t), Vector3(b.x, top, t), Vector3(a.x, top, t), Vector3(0, 0, 1))
+		var tg := b - a
+		var nrm := Vector3(tg.y, -tg.x, 0.0).normalized()
+		_quad(st, Vector3(a.x, a.y, 0.0), Vector3(b.x, b.y, 0.0), Vector3(b.x, b.y, t), Vector3(a.x, a.y, t), nrm)
+	st.generate_tangents()
+	st.set_material(mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "ArchLintel"
+	mi.mesh = st.commit()
+	parent.add_child(mi)
+
+
+## Extrudes a cross-section polyline (x = across, y = height) along local z.
+func vault_surface(parent: Node3D, pts: Array[Vector2], length: float, mat: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(pts.size() - 1):
+		var a := pts[i]
+		var b := pts[i + 1]
+		var tg := b - a
+		var nrm := Vector3(tg.y, -tg.x, 0.0).normalized()
+		_quad(st, Vector3(a.x, a.y, 0.0), Vector3(b.x, b.y, 0.0), Vector3(b.x, b.y, length), Vector3(a.x, a.y, length), nrm)
+	st.generate_tangents()
+	st.set_material(mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "VaultSurface"
+	mi.mesh = st.commit()
+	parent.add_child(mi)
+	return mi
+
+
+## Fills the end of a vault (between base_y and the arch polyline) at local z = v.
+func gable(parent: Node3D, pts: Array[Vector2], v: float, face_z: float, base_y: float, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(pts.size() - 1):
+		var a := pts[i]
+		var b := pts[i + 1]
+		_quad(st, Vector3(a.x, base_y, v), Vector3(b.x, base_y, v), Vector3(b.x, b.y, v), Vector3(a.x, a.y, v), Vector3(0, 0, face_z))
+	st.generate_tangents()
+	st.set_material(mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "Gable"
+	mi.mesh = st.commit()
+	parent.add_child(mi)
+
+
+## Square beam from a to b.
+func beam(parent: Node3D, a: Vector3, b: Vector3, th: float, mat: Material) -> MeshInstance3D:
+	var d := b - a
+	var length := d.length()
+	if length < 0.001:
+		return null
+	var mi := _mesh_box(parent, Vector3(th, th, length), (a + b) * 0.5, mat)
+	var up := Vector3.UP
+	if absf(d.normalized().y) > 0.99:
+		up = Vector3.RIGHT
+	mi.basis = Basis.looking_at(d.normalized(), up)
+	return mi
+
+
+## Round limb / cone from a (radius) to b (top_radius).
+func limb(parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: Material, segs: int = 6, top_radius: float = -1.0) -> MeshInstance3D:
+	var d := b - a
+	var length := d.length()
+	if length < 0.001:
+		return null
+	var mi := _mesh_cyl(parent, radius, length, (a + b) * 0.5, mat, top_radius, segs)
+	var dn := d / length
+	if dn.y > 0.999:
+		mi.basis = Basis()
+	elif dn.y < -0.999:
+		mi.basis = Basis(Vector3.RIGHT, PI)
+	else:
+		mi.basis = Basis(Quaternion(Vector3.UP, dn))
+	return mi
+
+
+## Walkable ramp collision from a to b (parent frame), 'width' across.
+func ramp(body: StaticBody3D, a: Vector3, b: Vector3, width: float, thick: float = 0.2) -> void:
+	var d := b - a
+	var length := d.length()
+	var zdir := d / length
+	var xdir := Vector3.UP.cross(zdir).normalized()
+	var ydir := zdir.cross(xdir).normalized()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(width, thick, length)
+	cs.shape = bs
+	cs.transform = Transform3D(Basis(xdir, ydir, zdir), (a + b) * 0.5 - ydir * thick * 0.5)
+	body.add_child(cs)
+
+
+func mound(parent: Node3D, pos: Vector3, r: float, mat: Material, flat: float = 0.55) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0
+	sm.radial_segments = 10
+	sm.rings = 5
+	sm.material = mat
+	mi.mesh = sm
+	mi.position = pos
+	mi.scale = Vector3(1.0, flat, 1.0)
+	parent.add_child(mi)
+	return mi
+
+
+func accent_light(parent: Node3D, pos: Vector3, range_m: float = 6.0) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.position = pos
+	light.omni_range = range_m
+	light.omni_attenuation = 1.3
+	light.light_energy = 1.0
+	accent_lights.append(light)
+	parent.add_child(light)
+	return light
