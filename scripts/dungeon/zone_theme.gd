@@ -4,7 +4,7 @@ extends Resource
 ## Switching the theme only changes tints, light, fog and which prop groups are visible; the
 ## geometry stays exactly the same.
 
-const PRESET_IDS := ["greenhouse", "foundry", "cryo"]
+const PRESET_IDS := ["greenhouse", "foundry", "cryo", "cistern"]
 
 @export var id := ""
 @export var zone_name := ""
@@ -34,6 +34,7 @@ const PRESET_IDS := ["greenhouse", "foundry", "cryo"]
 @export var show_moss := false
 @export var show_pipes := false
 @export var show_tubes := false
+@export var show_water := false   # shallow water + wet cistern details (group dg_water)
 
 
 static func create_preset(preset_id: String) -> ZoneTheme:
@@ -59,6 +60,26 @@ static func create_preset(preset_id: String) -> ZoneTheme:
 			t.fog_color = Color(0.11, 0.055, 0.03)
 			t.fog_density = 0.15
 			t.show_pipes = true
+		"cistern":
+			# Zone 4: Versunkene Sandstein-Zisterne - warm sandstone, dark wet floor, bronze trim,
+			# turquoise water glow, damp teal-slate fog.
+			t.zone_name = "Versunkene Zisterne"
+			t.wall_albedo_tint = Color(1.0, 0.84, 0.6)
+			t.floor_albedo_tint = Color(0.62, 0.52, 0.42)
+			t.trim_albedo_tint = Color(0.72, 0.62, 0.38)
+			t.wall_roughness = 0.95
+			t.floor_roughness = 0.4
+			t.trim_metallic = 0.75
+			t.trim_roughness = 0.55
+			t.accent_color = Color(0.15, 0.9, 0.85)
+			t.accent_energy = 2.4
+			t.light_color = Color(1.0, 0.8, 0.5)
+			t.light_energy = 1.7
+			t.ambient_color = Color(0.14, 0.2, 0.21)
+			t.ambient_energy = 0.7
+			t.fog_color = Color(0.03, 0.08, 0.09)
+			t.fog_density = 0.14
+			t.show_water = true
 		"cryo":
 			# Zone 5: Kryo-Labor - frost-coated brushed steel, icy blue coolant tubes, crisp cold fog.
 			t.zone_name = "Kryo-Labor"

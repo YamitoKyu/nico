@@ -1,6 +1,6 @@
 extends Node3D
 ## Dungeon test zone: ONE modular kit, three live-switchable zone looks.
-## [1] Gewächshaus  [2] Gießerei  [3] Kryo-Labor  |  [F] Taschenlampe  |  [V] Ego-Sicht  |  [ESC] Menü
+## [1] Gewächshaus  [2] Gießerei  [3] Kryo-Labor  [4] Zisterne  |  [F] Taschenlampe  |  [V] Ego-Sicht  |  [ESC] Menü
 ## Layout (grid cells are 4 m, ~24 x 20 m): start chamber -> corridor with iron arches -> 90 degree corner
 ## -> T-junction -> (east: dead-end alcove) / (south: corridor -> vaulted central hall with 4 pillars).
 ## The hall also loops back to the start chamber and has a second alcove.
@@ -8,7 +8,7 @@ extends Node3D
 const ThemeScript := preload("res://scripts/dungeon/zone_theme.gd")
 const KitScript := preload("res://scripts/dungeon/modular_kit.gd")
 
-const HUD_TEXT := "[1] Gewächshaus  [2] Gießerei  [3] Kryo-Labor  |  [F] Taschenlampe  |  [V] Ego-Sicht  |  [ESC] Menü"
+const HUD_TEXT := "[1] Gewächshaus  [2] Gießerei  [3] Kryo-Labor  [4] Zisterne  |  [F] Taschenlampe  |  [V] Ego-Sicht  |  [ESC] Menü"
 const C := 4.0   # grid cell size in metres
 
 var kit: KitScript
@@ -28,18 +28,20 @@ func _ready() -> void:
 	_setup_environment()
 	_setup_flashlight()
 	_setup_hud()
-	apply_zone("greenhouse")
+	apply_zone("cistern")
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
-			KEY_1:
+			KEY_1, KEY_KP_1:
 				apply_zone("greenhouse")
-			KEY_2:
+			KEY_2, KEY_KP_2:
 				apply_zone("foundry")
-			KEY_3:
+			KEY_3, KEY_KP_3:
 				apply_zone("cryo")
+			KEY_4, KEY_KP_4:
+				apply_zone("cistern")
 			KEY_F:
 				if flashlight != null:
 					flashlight.visible = not flashlight.visible
@@ -52,6 +54,7 @@ func apply_zone(id: String) -> void:
 	get_tree().call_group("dg_moss", "set_visible", theme.show_moss)
 	get_tree().call_group("dg_pipes", "set_visible", theme.show_pipes)
 	get_tree().call_group("dg_tubes", "set_visible", theme.show_tubes)
+	get_tree().call_group("dg_water", "set_visible", theme.show_water)
 	environment.ambient_light_color = theme.ambient_color
 	environment.ambient_light_energy = theme.ambient_energy
 	environment.background_color = theme.fog_color

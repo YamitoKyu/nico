@@ -10,6 +10,8 @@ extends RefCounted
 
 const ThemeScript := preload("res://scripts/dungeon/zone_theme.gd")
 const ACCENT_SHADER := preload("res://assets/dungeon/shaders/zone_accent_glow.gdshader")
+const WATER_SHADER := preload("res://assets/dungeon/shaders/cistern_water.gdshader")
+const WATER_Y := 0.13
 
 const CELL := 4.0
 const HEIGHT := 3.6
@@ -27,6 +29,7 @@ var lantern_mat: StandardMaterial3D
 var glass_mat: StandardMaterial3D
 var vent_mat: StandardMaterial3D
 var accent_mat: ShaderMaterial
+var water_mat: ShaderMaterial
 
 ## Lights tinted by ZoneTheme.light_color / light_energy and ZoneTheme.accent_color.
 var lantern_lights: Array[OmniLight3D] = []
@@ -61,6 +64,8 @@ func _init() -> void:
 	vent_mat.roughness = 0.9
 	accent_mat = ShaderMaterial.new()
 	accent_mat.shader = ACCENT_SHADER
+	water_mat = ShaderMaterial.new()
+	water_mat.shader = WATER_SHADER
 
 
 # ----------------------------------------------------------------------------------------------
@@ -114,6 +119,7 @@ func apply_theme(t: ThemeScript) -> void:
 	trim_mat.roughness = t.trim_roughness
 	accent_mat.set_shader_parameter("accent_color", t.accent_color)
 	accent_mat.set_shader_parameter("accent_energy", t.accent_energy)
+	water_mat.set_shader_parameter("caustic_color", t.accent_color)
 	lantern_mat.albedo_color = t.light_color
 	lantern_mat.emission = t.light_color
 	lantern_mat.emission_energy_multiplier = 1.2 + t.light_energy * 1.2
@@ -281,7 +287,39 @@ func build_room(cells_x: int, cells_z: int, openings: Array, label: String = "Ro
 		for cx in [WALL_T, w - WALL_T]:
 			for cz in [WALL_T, d - WALL_T]:
 				_mesh_box(root, Vector3(0.55, HEIGHT, 0.55), Vector3(cx, HEIGHT * 0.5, cz), wall_mat, Vector3(0, PI * 0.25, 0))
+	_add_water(root, w, d)
 	return root
+
+
+## Shallow water (group dg_water, NO collision: the player wades through) + turquoise caustic bounce light.
+func _add_water(room: Node3D, w: float, d: float) -> void:
+	var water := Node3D.new()
+	water.name = "Water"
+	water.add_to_group("dg_water")
+	water.visible = false
+	room.add_child(water)
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(w, d)
+	pm.material = water_mat
+	mi.mesh = pm
+	mi.position = Vector3(w * 0.5, WATER_Y, d * 0.5)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.add_child(mi)
+	var cells_x := int(round(w / CELL))
+	var cells_z := int(round(d / CELL))
+	for ix in range(cells_x):
+		for iz in range(cells_z):
+			if cells_x * cells_z > 1 and (ix + iz) % 2 == 1:
+				continue
+			var light := OmniLight3D.new()
+			light.position = Vector3((ix + 0.5) * CELL, 0.55, (iz + 0.5) * CELL)
+			light.omni_range = 6.5
+			light.omni_attenuation = 1.4
+			light.light_energy = 1.0
+			light.shadow_enabled = false
+			accent_lights.append(light)
+			water.add_child(light)
 
 
 func _wall_segment(room: Node3D, side: String, index: int, w: float, d: float, open: bool) -> void:
@@ -359,6 +397,28 @@ func pillar(height: float = HEIGHT) -> StaticBody3D:
 	_mesh_box(body, Vector3(0.7, 0.25, 0.7), Vector3(0, height - 0.45, 0), wall_mat, Vector3(0, PI * 0.25, 0))
 	_mesh_box(body, Vector3(0.95, 0.3, 0.95), Vector3(0, height - 0.15, 0), wall_mat)
 	_mesh_box(body, Vector3(0.7, 0.07, 0.7), Vector3(0, 0.5, 0), trim_mat, Vector3(0, PI * 0.25, 0))
+	# Cistern details (group dg_water): low mossy curb ring + drain grate at the pillar base.
+	var curb := Node3D.new()
+	curb.name = "CisternCurb"
+	curb.add_to_group("dg_water")
+	curb.visible = false
+	body.add_child(curb)
+	_mesh_box(curb, Vector3(1.35, 0.2, 1.35), Vector3(0, 0.1, 0), floor_mat)
+	_mesh_box(curb, Vector3(1.15, 0.24, 1.15), Vector3(0, 0.12, 0), wall_mat, Vector3(0, PI * 0.25, 0))
+	for i in range(3):
+		var blob := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.32
+		sm.radial_segments = 8
+		sm.rings = 4
+		sm.material = accent_mat
+		blob.mesh = sm
+		blob.position = Vector3(_rng.randf_range(-0.55, 0.55), 0.22, _rng.randf_range(-0.55, 0.55))
+		blob.scale = Vector3(1.0, 0.25, 0.8)
+		curb.add_child(blob)
+	for i in range(4):
+		_mesh_box(curb, Vector3(0.04, 0.05, 0.5), Vector3(-0.75 + i * 0.1, 0.06, 0.95), trim_mat)
 	var cs := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.45
