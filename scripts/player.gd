@@ -1,5 +1,6 @@
 extends CharacterBody3D
-## Third-person bean. WASD or arrows move, Space jumps, and falling respawns on the platform.
+## Third-person character controller.
+## WASD/arrows move, Space jumps, mouse wheel zooms in/out, right-mouse drag orbits camera.
 
 const MOVE_SPEED := 6.0
 const ACCELERATION := 32.0
@@ -7,15 +8,71 @@ const FRICTION := 40.0
 const JUMP_VELOCITY := 6.0
 const FALL_LIMIT := -10.0
 
+const CAM_TARGET := Vector3(0.0, 0.35, 0.0)
+const MIN_ZOOM_DIST := 1.2
+const MAX_ZOOM_DIST := 12.0
+const ZOOM_STEP := 0.65
+const ZOOM_SMOOTH := 12.0
+const ORBIT_SENSITIVITY := 0.006
+const MIN_PITCH := -1.15
+const MAX_PITCH := 0.35
+
 @onready var _visual: Node3D = $Visual
 @onready var _camera: Camera3D = $Camera3D
 
 var _spawn := Vector3.ZERO
 var _space_was_down := false
+var _cam_dist := 7.0
+var _cam_target_dist := 7.0
+var _cam_yaw := 0.42
+var _cam_pitch := -0.43
+var _orbiting := false
 
 
 func _ready() -> void:
 	_spawn = global_position
+	if _camera:
+		var offset := _camera.position - CAM_TARGET
+		_cam_dist = clamp(offset.length(), MIN_ZOOM_DIST, MAX_ZOOM_DIST)
+		_cam_target_dist = _cam_dist
+		_cam_yaw = atan2(offset.x, offset.z)
+		var horiz := Vector2(offset.x, offset.z).length()
+		_cam_pitch = clamp(-atan2(offset.y, max(horiz, 0.001)), MIN_PITCH, MAX_PITCH)
+		_apply_camera_transform()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_cam_target_dist = clamp(_cam_target_dist - ZOOM_STEP, MIN_ZOOM_DIST, MAX_ZOOM_DIST)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_cam_target_dist = clamp(_cam_target_dist + ZOOM_STEP, MIN_ZOOM_DIST, MAX_ZOOM_DIST)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_orbiting = true
+	elif event is InputEventMouseButton and not event.pressed:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_orbiting = false
+	elif event is InputEventMouseMotion and _orbiting:
+		_cam_yaw -= event.relative.x * ORBIT_SENSITIVITY
+		_cam_pitch = clamp(_cam_pitch - event.relative.y * ORBIT_SENSITIVITY, MIN_PITCH, MAX_PITCH)
+
+
+func _process(delta: float) -> void:
+	if not _camera:
+		return
+	_cam_dist = lerpf(_cam_dist, _cam_target_dist, clamp(ZOOM_SMOOTH * delta, 0.0, 1.0))
+	_apply_camera_transform()
+
+
+func _apply_camera_transform() -> void:
+	var cos_p := cos(_cam_pitch)
+	var offset := Vector3(
+		sin(_cam_yaw) * cos_p,
+		-sin(_cam_pitch),
+		cos(_cam_yaw) * cos_p
+	) * _cam_dist
+	_camera.position = CAM_TARGET + offset
+	_camera.look_at(global_position + CAM_TARGET, Vector3.UP)
 
 
 func _physics_process(delta: float) -> void:
