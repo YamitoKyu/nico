@@ -318,20 +318,38 @@ func _upgrade_materials(node: Node) -> void:
 func _tune_material(mat: BaseMaterial3D) -> void:
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var lowered := mat.resource_name.to_lower()
-	var flat := lowered.contains("eye") or lowered.contains("brow") or lowered.contains("mouth")
-	if flat:
-		return
+	var is_skin := lowered.contains("skin") or lowered.contains("body") or lowered.contains("face")
+	var is_face_detail := lowered.contains("eye") or lowered.contains("brow") or lowered.contains("mouth")
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	mat.specular_mode = BaseMaterial3D.SPECULAR_TOON
-	mat.roughness = 0.85
 	mat.metallic = 0.0
-	mat.metallic_specular = 0.2
+	if is_face_detail:
+		mat.roughness = 0.9
+		mat.metallic_specular = 0.08
+		mat.albedo_color = Color(0.84, 0.82, 0.80, 1.0)
+		mat.rim_enabled = false
+		if mat.albedo_texture != null:
+			mat.emission_enabled = true
+			mat.emission_texture = mat.albedo_texture
+			mat.emission_energy_multiplier = 0.04
+		return
+	if is_skin:
+		# Tone down pale VRoid skin and disable self-emission so it never blows out in dark rooms.
+		mat.albedo_color = Color(0.74, 0.66, 0.62, 1.0)
+		mat.roughness = 0.92
+		mat.metallic_specular = 0.08
+		mat.rim_enabled = true
+		mat.rim = 0.06
+		mat.rim_tint = 0.4
+		mat.emission_enabled = false
+		return
+	mat.roughness = 0.85
+	mat.metallic_specular = 0.18
 	mat.rim_enabled = true
-	mat.rim = 0.25
+	mat.rim = 0.15
 	mat.rim_tint = 0.3
-	# A little self-illumination from the albedo so the shadow side is never muddy.
 	if mat.albedo_texture != null:
 		mat.emission_enabled = true
 		mat.emission_texture = mat.albedo_texture
-		mat.emission_energy_multiplier = 0.18
+		mat.emission_energy_multiplier = 0.04
