@@ -69,8 +69,8 @@ radius = 0.42
 height = 1.6
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_bean"]
-radius = 0.42
-height = 1.6
+radius = 0.45
+height = 2.1
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial_bean"]
 albedo_color = Color(0.96, 0.76, 0.38, 1)
@@ -1779,21 +1779,21 @@ mesh = SubResource("CylMesh_0p12_0p12_0p16_8_1_1")
 surface_material_override/0 = ExtResource("8_metal_dark")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.55, 0.86, -2.2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.55, 1.1, -2.2)
 script = ExtResource("15_player")
 
 [node name="Visual" type="Node3D" parent="Player"]
 
 [node name="AnimeGirl" parent="Player/Visual" instance=ExtResource("20_girl")]
-transform = Transform3D(0.97, 0, 0, 0, 0.97, 0, 0, 0, 0.97, 0, -0.8, 0)
+transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, -1.05, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
 shape = SubResource("CapsuleShape_bean")
 
 [node name="Camera3D" type="Camera3D" parent="Player"]
-transform = Transform3D(0.984784, -0.065305, 0.161048, 0, 0.926709, 0.37578, -0.173785, -0.370062, 0.912608, 0.42, 1.5, 2.38)
+transform = Transform3D(0.984784, -0.065305, 0.161048, 0, 0.926709, 0.37578, -0.173785, -0.370062, 0.912608, 0.35, 1.45, 2.05)
 current = true
-fov = 66.0
+fov = 58.0
 near = 0.05
 far = 60.0
 process_physics_priority = -20
