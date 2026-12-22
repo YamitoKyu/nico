@@ -5,7 +5,7 @@ extends CharacterBody3D
 ## anime_girl_animator.gd reads velocity, is_on_floor() and is_crouching to pick the
 ## Quaternius Idle / Walk / Run / Sprint / Jump / Crouch clips.
 
-const WALK_SPEED := 1.5
+const WALK_SPEED := 2.6
 const RUN_SPEED := 4.8
 const SPRINT_SPEED := 6.5
 const CROUCH_SPEED := 1.0
